@@ -40,6 +40,9 @@ func unsupportedFeature(pattern string) string {
 type patternScanner struct {
 	text string
 	pos  int
+
+	// whether the token just read can take a quantifier
+	repeatable bool
 }
 
 func (s *patternScanner) rest() string { return s.text[s.pos:] }
@@ -52,19 +55,29 @@ func (s *patternScanner) run() string {
 			return featureUnicode
 		case char == '\\':
 			feature = s.escape(false)
+			s.repeatable = true
 		case char == '[':
 			feature = s.class()
+			s.repeatable = true
 		case char == '(':
 			feature = s.group()
+			s.repeatable = false
 		case char == '{':
+			if !s.repeatable {
+				return featureSyntax
+			}
 			feature = s.counted()
 		case char == '*' || char == '+' || char == '?':
+			if !s.repeatable {
+				return featureSyntax
+			}
 			s.pos++
 			feature = s.lazySuffix()
 		case char == ']' || char == '}':
 			return featureSyntax
 		default:
 			s.pos++
+			s.repeatable = char != '^' && char != '$' && char != '|'
 		}
 		if feature != "" {
 			return feature
