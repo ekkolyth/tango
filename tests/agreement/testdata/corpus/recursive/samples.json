@@ -1,0 +1,10 @@
+[
+  {"name": "nested replies", "type": "Comment", "accept": true, "json": {"body": "a", "replies": [{"body": "b", "replies": []}]}},
+  {"name": "parent null", "type": "Comment", "accept": true, "json": {"body": "a", "parent": null}},
+  {"name": "parent object", "type": "Comment", "accept": true, "json": {"body": "a", "parent": {"body": "p"}}},
+  {"name": "group of leaf and group", "type": "Node", "accept": true, "json": {"kind": "group", "children": [{"kind": "leaf"}, {"kind": "group", "children": []}]}},
+  {"name": "unknown tag in children", "type": "Node", "accept": false, "json": {"kind": "group", "children": [{"kind": "twig"}]}},
+  {"name": "reply missing body", "type": "Comment", "accept": false, "json": {"body": "a", "replies": [{"replies": []}]}},
+  {"name": "folder with file with parent", "type": "Folder", "accept": true, "json": {"name": "f", "files": [{"name": "x", "parent": {"name": "g", "files": []}}]}},
+  {"name": "parent folder missing files", "type": "Folder", "accept": false, "json": {"name": "f", "files": [{"name": "x", "parent": {"name": "g"}}]}}
+]

@@ -17,6 +17,7 @@ import (
 	"github.com/ekkolyth/tango/internal/model"
 	"github.com/ekkolyth/tango/internal/naming"
 	"github.com/ekkolyth/tango/internal/reader"
+	"github.com/ekkolyth/tango/internal/tsemit"
 )
 
 var update = flag.Bool("update", false, "rewrite snapshot files")
@@ -24,7 +25,7 @@ var update = flag.Bool("update", false, "rewrite snapshot files")
 type caseOutput struct {
 	Spec *model.Spec
 	Go   []byte
-	TS   []byte // nil until Task 11
+	TS   []byte
 }
 
 const corpusDir = "testdata/corpus"
@@ -64,7 +65,11 @@ func generateCase(t *testing.T, name string) caseOutput {
 	if err != nil {
 		t.Fatalf("goemit.Emit(%s): %v", name, err)
 	}
-	return caseOutput{Spec: spec, Go: source}
+	typescript, err := tsemit.Emit(spec)
+	if err != nil {
+		t.Fatalf("tsemit.Emit(%s): %v", name, err)
+	}
+	return caseOutput{Spec: spec, Go: source, TS: typescript}
 }
 
 // goModuleFor writes the generated Go into a throwaway module that depends on
@@ -321,4 +326,63 @@ func runGoZero(t *testing.T, out caseOutput, typeName string) json.RawMessage {
 		t.Fatalf("go run -zero %s failed: %v\n%s", typeName, err, stderr.String())
 	}
 	return bytes.TrimSpace(stdout.Bytes())
+}
+
+type bunInput struct {
+	Module string        `json:"module"`
+	Cases  []bunCaseItem `json:"cases"`
+}
+
+type bunCaseItem struct {
+	Schema string          `json:"schema"`
+	JSON   json.RawMessage `json:"json"`
+}
+
+// requireBun fails the test when the JS side is not installed.
+func requireBun(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("bun"); err != nil {
+		t.Fatal(`bun is not on PATH; install it, then run "bun install" in tests/agreement`)
+	}
+	if _, err := os.Stat("node_modules"); err != nil {
+		t.Fatal(`run "bun install" in tests/agreement`)
+	}
+}
+
+func runBun(t *testing.T, name string, out caseOutput, samples []sample) []result {
+	t.Helper()
+	requireBun(t)
+	module, err := filepath.Abs(filepath.Join(corpusDir, name, "api.gen.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(module); err != nil {
+		t.Fatalf("%v; run go test ./tests/agreement/ -run TestSnapshots -update", err)
+	}
+	input := bunInput{Module: module}
+	for _, item := range samples {
+		input.Cases = append(input.Cases, bunCaseItem{Schema: naming.TSSchema(item.Type), JSON: item.JSON})
+	}
+	data, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputPath := filepath.Join(t.TempDir(), "input.json")
+	if err := os.WriteFile(inputPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := exec.Command("bun", "run", "runner.ts", inputPath)
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("bun run runner.ts failed: %v\n%s", err, stderr.String())
+	}
+	var results []result
+	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil {
+		t.Fatalf("runner output is not results: %v\n%s", err, stdout.String())
+	}
+	if len(results) != len(samples) {
+		t.Fatalf("runner returned %d results for %d samples", len(results), len(samples))
+	}
+	return results
 }

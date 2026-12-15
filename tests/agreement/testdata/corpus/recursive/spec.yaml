@@ -1,0 +1,48 @@
+openapi: 3.1.0
+components:
+  schemas:
+    Comment:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+        parent:
+          oneOf:
+            - $ref: '#/components/schemas/Comment'
+            - type: 'null'
+    Node:
+      oneOf:
+        - $ref: '#/components/schemas/Leaf'
+        - $ref: '#/components/schemas/Group'
+      discriminator:
+        propertyName: kind
+    Leaf:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, const: leaf }
+    Group:
+      type: object
+      required: [kind, children]
+      properties:
+        kind: { type: string, const: group }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/Node' }
+    Folder:
+      type: object
+      required: [name, files]
+      properties:
+        name: { type: string }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/File' }
+    File:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        parent: { $ref: '#/components/schemas/Folder' }

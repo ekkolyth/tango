@@ -17,16 +17,25 @@ func TestAgreement(t *testing.T) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
-			results := runGo(t, generateCase(t, name), samples)
-			for index, got := range results {
-				want := samples[index]
-				if got.Accept == want.Accept {
-					continue
-				}
-				if want.Accept {
-					t.Errorf("%s: want accept, got reject: %s", want.Name, got.Error)
-				} else {
-					t.Errorf("%s: want reject, got accept", want.Name)
+			out := generateCase(t, name)
+			sides := map[string][]result{
+				"go":  runGo(t, out, samples),
+				"bun": runBun(t, name, out, samples),
+			}
+			for side, results := range sides {
+				for index, got := range results {
+					want := samples[index]
+					if got.Accept == want.Accept {
+						if got.Accept && got.Error != "" {
+							t.Errorf("%s: %s: %s", side, want.Name, got.Error)
+						}
+						continue
+					}
+					if want.Accept {
+						t.Errorf("%s: %s: want accept, got reject: %s", side, want.Name, got.Error)
+					} else {
+						t.Errorf("%s: %s: want reject, got accept", side, want.Name)
+					}
 				}
 			}
 		})

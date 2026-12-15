@@ -1,0 +1,6 @@
+{
+  "name": "tango-agreement",
+  "private": true,
+  "type": "module",
+  "devDependencies": { "typescript": "^6.0.0", "zod": "^4.1.0" }
+}
