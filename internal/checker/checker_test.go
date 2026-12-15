@@ -75,6 +75,10 @@ func TestCheckAccepts(t *testing.T) {
 			),
 		},
 		{
+			"required const property outside a union",
+			document(`Event: {type: object, required: [kind], properties: {kind: {type: string, const: ping}}}`),
+		},
+		{
 			"required cycle broken by an optional field",
 			document(
 				`A: {type: object, required: [b], properties: {b: {$ref: `+ref("B")+`}}}`,
@@ -172,6 +176,16 @@ func TestCheckRefusals(t *testing.T) {
 				shape,
 			),
 			`kind: {type: [string`, 0, `discriminator property "kind" must be a required, non-null const`,
+		},
+		{
+			"const property is optional",
+			document(`Event: {type: object, properties: {kind: {type: string, const: ping}}}`),
+			`kind: {type: string, const: ping}`, 0, `const property "kind" must be required and non-null`,
+		},
+		{
+			"const property is nullable",
+			document(`Event: {type: object, required: [kind], properties: {kind: {type: [string, "null"], const: ping}}}`),
+			`kind: {type: [string`, 0, `const property "kind" must be required and non-null`,
 		},
 		{
 			"two variants share a tag",

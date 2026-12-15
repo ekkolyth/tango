@@ -23,6 +23,7 @@ func Check(file string, spec *model.Spec) diag.List {
 		switch typed := decl.Type.(type) {
 		case model.Object:
 			c.checkFieldNames(typed)
+			c.checkConstFields(decl.Name, typed)
 		case model.Union:
 			c.checkUnion(typed)
 		}
@@ -85,6 +86,38 @@ func (c *checker) checkFieldNames(object model.Object) {
 			c.add(field.Pos, "property %q collides with the generated Go method %q", field.Name, goName)
 		}
 	}
+}
+
+// checkConstFields refuses a const that may be absent or null. A union's
+// discriminator is reported by the union rule instead.
+func (c *checker) checkConstFields(owner string, object model.Object) {
+	for _, field := range object.Fields {
+		if _, isLiteral := field.Type.(model.Literal); !isLiteral {
+			continue
+		}
+		if field.Required && !field.Nullable {
+			continue
+		}
+		if c.isDiscriminator(owner, field.Name) {
+			continue
+		}
+		c.add(field.Pos, "const property %q must be required and non-null", field.Name)
+	}
+}
+
+func (c *checker) isDiscriminator(owner, property string) bool {
+	for _, decl := range c.spec.Decls {
+		union, isUnion := decl.Type.(model.Union)
+		if !isUnion || union.Discriminator != property {
+			continue
+		}
+		for _, variant := range union.Variants {
+			if variant.Name == owner {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (c *checker) checkUnion(union model.Union) {

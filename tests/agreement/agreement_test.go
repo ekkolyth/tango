@@ -120,6 +120,12 @@ func main() {
 		api.Drawing{},
 		api.Frame{Shape: api.Circle{Radius: 1}},
 		api.Frame{},
+		api.Drawing{Shapes: []api.Shape{nil}},
+		api.Drawing{Shapes: []api.Shape{(*api.Circle)(nil)}},
+		api.Drawing{Shapes: []api.Shape{}, Main: (*api.Circle)(nil)},
+		api.Frame{Shape: (*api.Square)(nil)},
+		api.Frame{Shape: api.Circle{Radius: 1}, Backdrop: (*api.Circle)(nil)},
+		api.Drawing{Shapes: []api.Shape{api.Circle{Radius: 1}}, Main: api.Square{Side: 2}},
 	}
 	for _, value := range values {
 		encoded, err := json.Marshal(value)
@@ -146,10 +152,25 @@ func TestNilUnionEncoding(t *testing.T) {
 	expected := []string{
 		`{"shapes":[]}`,
 		`{"shape":{"kind":"circle","radius":1},"backdrop":null}`,
-		`error: json: error calling MarshalJSON for type api.Frame: shape: property "shape" is required`,
+		`error: property "shape" is required`,
+		`error: shapes[0]: must not be nil`,
+		`error: shapes[0]: must not be nil`,
+		`{"shapes":[]}`,
+		`error: property "shape" is required`,
+		`{"shape":{"kind":"circle","radius":1},"backdrop":null}`,
+		`{"shapes":[{"kind":"circle","radius":1}],"main":{"kind":"square","side":2}}`,
 	}
 	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
-	if !reflect.DeepEqual(got, expected) {
-		t.Errorf("nil union encodes as %q, expected %q", got, expected)
+	if len(got) != len(expected) {
+		t.Fatalf("nil union encodes as %q, expected %d lines", got, len(expected))
+	}
+	for index, line := range got {
+		if strings.HasPrefix(expected[index], "error: ") {
+			if !strings.HasPrefix(line, "error: ") || !strings.Contains(line, strings.TrimPrefix(expected[index], "error: ")) {
+				t.Errorf("value %d encodes as %q, expected an error containing %q", index, line, expected[index])
+			}
+		} else if line != expected[index] {
+			t.Errorf("value %d encodes as %q, expected %q", index, line, expected[index])
+		}
 	}
 }

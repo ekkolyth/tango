@@ -12,5 +12,7 @@
   {"name": "drawing with unknown shape", "type": "Drawing", "accept": false, "json": {"shapes": [{"kind": "nope"}]}},
   {"name": "drawing with null main", "type": "Drawing", "accept": false, "json": {"shapes": [], "main": null}},
   {"name": "frame with null backdrop", "type": "Frame", "accept": true, "json": {"shape": {"kind": "circle", "radius": 1}, "backdrop": null}},
-  {"name": "frame with null shape", "type": "Frame", "accept": false, "json": {"shape": null, "backdrop": null}}
+  {"name": "frame with null shape", "type": "Frame", "accept": false, "json": {"shape": null, "backdrop": null}},
+  {"name": "non-string tag", "type": "Shape", "accept": false, "json": {"kind": 1, "radius": 2}},
+  {"name": "frame without backdrop", "type": "Frame", "accept": false, "json": {"shape": {"kind": "circle", "radius": 1}}}
 ]

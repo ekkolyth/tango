@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 )
 
@@ -267,12 +268,30 @@ func (v Drawing) MarshalJSON() ([]byte, error) {
 		buffer.WriteByte(':')
 		buffer.Write(encoded)
 	}
-	if v.Shapes == nil {
-		write("shapes", []Shape{})
+	if encoded, err := func(value []Shape) ([]byte, error) {
+		if value == nil {
+			return []byte("[]"), nil
+		}
+		parts := make([]json.RawMessage, len(value))
+		for key, item := range value {
+			if tangoIsNil(item) {
+				return nil, tangoAt(fmt.Sprintf("[%d]", key), errors.New("must not be nil"))
+			}
+			encoded, err := json.Marshal(item)
+			if err != nil {
+				return nil, tangoAt(fmt.Sprintf("[%d]", key), err)
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}(v.Shapes); err != nil {
+		if failure == nil {
+			failure = tangoAt("shapes", err)
+		}
 	} else {
-		write("shapes", v.Shapes)
+		write("shapes", json.RawMessage(encoded))
 	}
-	if v.Main != nil {
+	if !tangoIsNil(v.Main) {
 		write("main", v.Main)
 	}
 	if failure != nil {
@@ -350,14 +369,14 @@ func (v Frame) MarshalJSON() ([]byte, error) {
 		buffer.WriteByte(':')
 		buffer.Write(encoded)
 	}
-	if v.Shape == nil {
+	if tangoIsNil(v.Shape) {
 		if failure == nil {
 			failure = tangoAt("shape", errors.New("property \"shape\" is required"))
 		}
 	} else {
 		write("shape", v.Shape)
 	}
-	if v.Backdrop == nil {
+	if tangoIsNil(v.Backdrop) {
 		write("backdrop", nil)
 	} else {
 		write("backdrop", v.Backdrop)
@@ -420,6 +439,15 @@ func tangoFloat64(raw json.RawMessage) (float64, error) {
 		return 0, fmt.Errorf("number %s is out of range", text)
 	}
 	return number, nil
+}
+
+// a nil pointer inside a union value is as absent as a nil interface
+func tangoIsNil(value any) bool {
+	if value == nil {
+		return true
+	}
+	reflected := reflect.ValueOf(value)
+	return reflected.Kind() == reflect.Pointer && reflected.IsNil()
 }
 
 // tangoPathError carries the property path that led to a decode error

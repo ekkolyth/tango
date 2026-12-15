@@ -173,6 +173,18 @@ func tangoDateTime(raw json.RawMessage) (time.Time, error) {
 }`, "{{pattern}}", wire.DateTimePattern),
 	},
 	{
+		name:    "tangoIsNil",
+		imports: []string{"reflect"},
+		source: `// a nil pointer inside a union value is as absent as a nil interface
+func tangoIsNil(value any) bool {
+	if value == nil {
+		return true
+	}
+	reflected := reflect.ValueOf(value)
+	return reflected.Kind() == reflect.Pointer && reflected.IsNil()
+}`,
+	},
+	{
 		name:    "tangoAt",
 		imports: []string{"errors"},
 		source: `// tangoPathError carries the property path that led to a decode error
@@ -533,7 +545,7 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	switch wrap := e.fieldWrap(field); {
 	case wrap == wrapNullable:
 		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\n", access)
-		if hasNestedCollection(field.Type) {
+		if needsElementEncoder(e.spec, field.Type) {
 			fmt.Fprintf(&e.body, "if inner, present := %s.Get(); present {\n", access)
 			if err := e.writeValue(field, name, "inner"); err != nil {
 				return err
@@ -543,14 +555,14 @@ func (e *emitter) fieldEncode(field model.Field) error {
 		}
 		fmt.Fprintf(&e.body, "write(%s, %s)\n}\n", name, access)
 	case !field.Required:
-		fmt.Fprintf(&e.body, "if %s != nil {\n", access)
+		fmt.Fprintf(&e.body, "if %s {\n", e.presentCheck(field.Type, access))
 		if err := e.writeValue(field, name, access); err != nil {
 			return err
 		}
 		e.body.WriteString("}\n")
 	case field.Nullable && wrap == wrapNone:
 		// a named array or map would otherwise encode its nil as empty
-		fmt.Fprintf(&e.body, "if %s == nil {\nwrite(%s, nil)\n} else {\n", access, name)
+		fmt.Fprintf(&e.body, "if %s {\nwrite(%s, nil)\n} else {\n", e.nilCheck(field.Type, access), name)
 		if err := e.writeValue(field, name, access); err != nil {
 			return err
 		}
@@ -568,7 +580,7 @@ func (e *emitter) fieldEncode(field model.Field) error {
 func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	switch field.Type.(type) {
 	case model.Array, model.Map:
-		if hasNestedCollection(field.Type) {
+		if needsElementEncoder(e.spec, field.Type) {
 			return e.writeValue(field, name, access)
 		}
 		goType, err := e.typeExpr(field.Type)
@@ -580,8 +592,8 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	}
 	if _, isUnion := e.unionDecl(field.Type); isUnion {
 		e.use("errors")
-		fmt.Fprintf(&e.body, "if %[1]s == nil {\nif failure == nil {\nfailure = tangoAt(%[2]s, errors.New(%[3]s))\n}\n} else {\nwrite(%[2]s, %[1]s)\n}\n",
-			access, name, strconv.Quote(fmt.Sprintf("property %q is required", field.Name)))
+		fmt.Fprintf(&e.body, "if %[4]s {\nif failure == nil {\nfailure = tangoAt(%[2]s, errors.New(%[3]s))\n}\n} else {\nwrite(%[2]s, %[1]s)\n}\n",
+			access, name, strconv.Quote(fmt.Sprintf("property %q is required", field.Name)), e.nilCheck(field.Type, access))
 		return nil
 	}
 	fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
@@ -591,7 +603,7 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 // writeValue writes a present value. One holding an array or map inside an
 // array or map is encoded element by element so no nested nil becomes null.
 func (e *emitter) writeValue(field model.Field, name, access string) error {
-	if !hasNestedCollection(field.Type) {
+	if !needsElementEncoder(e.spec, field.Type) {
 		fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
 		return nil
 	}
@@ -612,6 +624,58 @@ func isCollection(t model.Type) bool {
 	return false
 }
 
+// nilCheck returns a Go condition that is true when access holds no value. A
+// union also counts a nil pointer to one of its variants.
+func (e *emitter) nilCheck(t model.Type, access string) string {
+	if _, isUnion := e.unionDecl(t); isUnion {
+		e.useHelper("tangoIsNil")
+		return "tangoIsNil(" + access + ")"
+	}
+	return access + " == nil"
+}
+
+// presentCheck is the negation of nilCheck.
+func (e *emitter) presentCheck(t model.Type, access string) string {
+	if _, isUnion := e.unionDecl(t); isUnion {
+		e.useHelper("tangoIsNil")
+		return "!tangoIsNil(" + access + ")"
+	}
+	return access + " != nil"
+}
+
+// needsElementEncoder reports whether an inline array or map has to be encoded
+// element by element: nested collections, or union elements that must not be nil.
+func needsElementEncoder(spec *model.Spec, t model.Type) bool {
+	return hasNestedCollection(t) || holdsUnion(spec, t)
+}
+
+// holdsUnion reports whether t is an inline array or map whose innermost
+// element is a union.
+func holdsUnion(spec *model.Spec, t model.Type) bool {
+	var elem model.Type
+	switch typed := t.(type) {
+	case model.Array:
+		elem = typed.Elem
+	case model.Map:
+		elem = typed.Value
+	default:
+		return false
+	}
+	if isCollection(elem) {
+		return holdsUnion(spec, elem)
+	}
+	ref, isRef := elem.(model.Ref)
+	if !isRef {
+		return false
+	}
+	decl, found := spec.Lookup(ref.Name)
+	if !found {
+		return false
+	}
+	_, isUnion := decl.Type.(model.Union)
+	return isUnion
+}
+
 // hasNestedCollection reports whether t is an inline array or map whose
 // elements are themselves inline arrays or maps. A Ref element encodes through
 // its own MarshalJSON.
@@ -626,33 +690,54 @@ func hasNestedCollection(t model.Type) bool {
 }
 
 // collectionEncoder returns a function literal that marshals an inline array
-// or map, writing a nil one at any depth as [] or {}.
+// or map, writing a nil one at any depth as [] or {}. Where the elements are
+// unions it refuses a nil one, naming its position.
 func (e *emitter) collectionEncoder(t model.Type) (string, error) {
 	goType, err := e.typeExpr(t)
 	if err != nil {
 		return "", err
 	}
 	e.use("encoding/json")
-	empty, parts, element := `"[]"`, "[]json.RawMessage", ""
+	empty, parts, keyPath := `"[]"`, "[]json.RawMessage", `fmt.Sprintf("[%d]", key)`
 	var elem model.Type
 	switch typed := t.(type) {
 	case model.Array:
 		elem = typed.Elem
-		element = "make(" + parts + ", len(value))"
 	case model.Map:
 		empty, parts, elem = `"{}"`, "map[string]json.RawMessage", typed.Value
-		element = "make(" + parts + ", len(value))"
+		keyPath = `fmt.Sprintf("[%q]", key)`
 	default:
 		return "", fmt.Errorf("goemit: %T is not an array or map", t)
 	}
 	head := fmt.Sprintf("func(value %s) ([]byte, error) {\nif value == nil {\nreturn []byte(%s), nil\n}\n", goType, empty)
-	if !isCollection(elem) {
+	unions := holdsUnion(e.spec, t)
+	if !isCollection(elem) && !unions {
 		return head + "return json.Marshal(value)\n}", nil
 	}
-	inner, err := e.collectionEncoder(elem)
-	if err != nil {
-		return "", err
+
+	var encode string
+	if isCollection(elem) {
+		inner, err := e.collectionEncoder(elem)
+		if err != nil {
+			return "", err
+		}
+		encode = fmt.Sprintf("encoded, err := %s(item)\n", inner)
+	} else {
+		e.useHelper("tangoIsNil")
+		e.use("errors")
+		encode = "if tangoIsNil(item) {\nreturn nil, tangoAt(" + keyPath + ", errors.New(\"must not be nil\"))\n}\nencoded, err := json.Marshal(item)\n"
 	}
-	return head + fmt.Sprintf("parts := %s\nfor key, item := range value {\nencoded, err := %s(item)\nif err != nil {\nreturn nil, err\n}\nparts[key] = encoded\n}\nreturn json.Marshal(parts)\n}",
-		element, inner), nil
+	failure := "return nil, err"
+	if unions {
+		e.use("fmt")
+		failure = "return nil, tangoAt(" + keyPath + ", err)"
+	}
+	loop := "for key, item := range value {\n"
+	if _, isMap := t.(model.Map); isMap && unions {
+		// sorted keys make which nil is reported the same on every run
+		e.use("maps", "slices")
+		loop = "for _, key := range slices.Sorted(maps.Keys(value)) {\nitem := value[key]\n"
+	}
+	return head + fmt.Sprintf("parts := make(%s, len(value))\n%s%sif err != nil {\n%s\n}\nparts[key] = encoded\n}\nreturn json.Marshal(parts)\n}",
+		parts, loop, encode, failure), nil
 }
