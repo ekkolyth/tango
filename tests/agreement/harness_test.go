@@ -15,6 +15,7 @@ import (
 	"github.com/ekkolyth/tango/internal/checker"
 	"github.com/ekkolyth/tango/internal/goemit"
 	"github.com/ekkolyth/tango/internal/model"
+	"github.com/ekkolyth/tango/internal/naming"
 	"github.com/ekkolyth/tango/internal/reader"
 )
 
@@ -222,7 +223,16 @@ func decode(typeName string, raw json.RawMessage) (encoded []byte, err error) {
 func runnerSource(out caseOutput) []byte {
 	var decodeCases, zeroCases strings.Builder
 	for _, decl := range out.Spec.Decls {
-		fmt.Fprintf(&decodeCases, `	case %q:
+		if _, isUnion := decl.Type.(model.Union); isUnion {
+			fmt.Fprintf(&decodeCases, `	case %q:
+		var value api.%s
+		value, err = api.%s(raw)
+		if err == nil {
+			encoded, err = json.Marshal(value)
+		}
+`, decl.Name, decl.Name, naming.GoUnionDecoder(decl.Name))
+		} else {
+			fmt.Fprintf(&decodeCases, `	case %q:
 		var value api.%s
 		err = json.Unmarshal(raw, &value)
 		if err == nil {
@@ -234,6 +244,7 @@ func runnerSource(out caseOutput) []byte {
 			encoded, err = json.Marshal(value)
 		}
 `, decl.Name, decl.Name)
+		}
 		fmt.Fprintf(&zeroCases, `	case %q:
 		var value api.%s
 		return json.Marshal(value)

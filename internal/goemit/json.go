@@ -323,6 +323,10 @@ func (e *emitter) objectJSON(decl model.Decl, object model.Object) error {
 }
 
 func (e *emitter) fieldDecode(field model.Field) error {
+	if literal, isLiteral := field.Type.(model.Literal); isLiteral {
+		e.literalDecode(field, literal)
+		return nil
+	}
 	e.useHelper("tangoAt")
 	e.useHelper("tangoIsNull")
 	e.use("errors")
@@ -417,6 +421,11 @@ func (e *emitter) decodeInto(out *bytes.Buffer, t model.Type, raw, dest, path st
 			depth, decoder, raw, path, dest)
 		return nil
 	case model.Ref:
+		if union, isUnion := e.unionDecl(typed); isUnion {
+			fmt.Fprintf(out, "{\ndecoded%[1]d, err := %[2]s(%[3]s)\nif err != nil {\nreturn tangoAt(%[4]s, err)\n}\n%[5]s = decoded%[1]d\n}\n",
+				depth, naming.GoUnionDecoder(union.Name), raw, path, dest)
+			return nil
+		}
 		fmt.Fprintf(out, "if err := %s.UnmarshalJSON(%s); err != nil {\nreturn tangoAt(%s, err)\n}\n", dest, raw, path)
 		return nil
 	case model.Array:
@@ -515,6 +524,10 @@ write := func(name string, value any) {
 }
 
 func (e *emitter) fieldEncode(field model.Field) error {
+	if literal, isLiteral := field.Type.(model.Literal); isLiteral {
+		fmt.Fprintf(&e.body, "write(%s, %s)\n", strconv.Quote(field.Name), strconv.Quote(literal.Value))
+		return nil
+	}
 	name := strconv.Quote(field.Name)
 	access := "v." + naming.GoField(field.Name)
 	switch wrap := e.fieldWrap(field); {
@@ -563,6 +576,12 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 			return err
 		}
 		fmt.Fprintf(&e.body, "if %s == nil {\nwrite(%s, %s{})\n} else {\nwrite(%s, %s)\n}\n", access, name, goType, name, access)
+		return nil
+	}
+	if _, isUnion := e.unionDecl(field.Type); isUnion {
+		e.use("errors")
+		fmt.Fprintf(&e.body, "if %[1]s == nil {\nif failure == nil {\nfailure = tangoAt(%[2]s, errors.New(%[3]s))\n}\n} else {\nwrite(%[2]s, %[1]s)\n}\n",
+			access, name, strconv.Quote(fmt.Sprintf("property %q is required", field.Name)))
 		return nil
 	}
 	fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)

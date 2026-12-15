@@ -87,20 +87,20 @@ func TestEmitNamed(t *testing.T) {
 	}
 }
 
-func TestEmitRefusesUnionsAndLiterals(t *testing.T) {
+func TestEmitRefusesShapesItCannotWrite(t *testing.T) {
 	tests := []struct {
-		name string
-		decl model.Decl
+		name     string
+		decl     model.Decl
+		expected string
 	}{
-		{"union", model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "A"}, {Name: "B"}}}}},
-		{"literal field", model.Decl{Name: "Event", Type: model.Object{Fields: []model.Field{{Name: "kind", Type: model.Literal{Value: "a"}, Required: true}}}}},
-		{"literal in array", model.Decl{Name: "Kinds", Type: model.Array{Elem: model.Literal{Value: "a"}}}},
+		{"variant without tag", model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "A"}}}}, `goemit: variant A of Shape has no "kind" literal`},
+		{"literal in array", model.Decl{Name: "Kinds", Type: model.Array{Elem: model.Literal{Value: "a"}}}, "goemit: cannot write model.Literal as a Go type"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := Emit(&model.Spec{Decls: []model.Decl{test.decl}}, "api")
-			if err == nil || err.Error() != "goemit: unions are not implemented yet" {
-				t.Errorf("err = %v, expected the unions-not-implemented error", err)
+			if err == nil || err.Error() != test.expected {
+				t.Errorf("err = %v, expected %q", err, test.expected)
 			}
 		})
 	}

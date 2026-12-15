@@ -105,3 +105,51 @@ func TestNestedNilEncoding(t *testing.T) {
 		t.Errorf("nested nil encodes as %q, expected %q", got, expected)
 	}
 }
+
+const nilUnionRunner = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"agreementcase/api"
+)
+
+func main() {
+	values := []any{
+		api.Drawing{},
+		api.Frame{Shape: api.Circle{Radius: 1}},
+		api.Frame{},
+	}
+	for _, value := range values {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			fmt.Println("error:", err)
+			continue
+		}
+		fmt.Println(string(encoded))
+	}
+}
+`
+
+func TestNilUnionEncoding(t *testing.T) {
+	dir := goModuleFor(t, generateCase(t, "union"))
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(nilUnionRunner), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".")
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
+	}
+	expected := []string{
+		`{"shapes":[]}`,
+		`{"shape":{"kind":"circle","radius":1},"backdrop":null}`,
+		`error: json: error calling MarshalJSON for type api.Frame: shape: property "shape" is required`,
+	}
+	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if !reflect.DeepEqual(got, expected) {
+		t.Errorf("nil union encodes as %q, expected %q", got, expected)
+	}
+}

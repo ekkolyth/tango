@@ -1,0 +1,16 @@
+[
+  {"name": "circle", "type": "Shape", "accept": true, "json": {"kind": "circle", "radius": 2}},
+  {"name": "square", "type": "Shape", "accept": true, "json": {"kind": "square", "side": 4}},
+  {"name": "unknown tag", "type": "Shape", "accept": false, "json": {"kind": "triangle"}},
+  {"name": "missing tag", "type": "Shape", "accept": false, "json": {"radius": 2}},
+  {"name": "null tag", "type": "Shape", "accept": false, "json": {"kind": null, "radius": 2}},
+  {"name": "circle with square field", "type": "Shape", "accept": false, "json": {"kind": "circle", "side": 4}},
+  {"name": "circle with wrong literal", "type": "Circle", "accept": false, "json": {"kind": "square", "radius": 2}},
+  {"name": "circle without literal", "type": "Circle", "accept": false, "json": {"radius": 2}},
+  {"name": "drawing with shapes", "type": "Drawing", "accept": true, "json": {"shapes": [{"kind": "circle", "radius": 1}, {"kind": "square", "side": 1}]}},
+  {"name": "drawing with main", "type": "Drawing", "accept": true, "json": {"shapes": [], "main": {"kind": "circle", "radius": 1}}},
+  {"name": "drawing with unknown shape", "type": "Drawing", "accept": false, "json": {"shapes": [{"kind": "nope"}]}},
+  {"name": "drawing with null main", "type": "Drawing", "accept": false, "json": {"shapes": [], "main": null}},
+  {"name": "frame with null backdrop", "type": "Frame", "accept": true, "json": {"shape": {"kind": "circle", "radius": 1}, "backdrop": null}},
+  {"name": "frame with null shape", "type": "Frame", "accept": false, "json": {"shape": null, "backdrop": null}}
+]

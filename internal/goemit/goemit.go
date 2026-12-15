@@ -2,7 +2,6 @@ package goemit
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"go/format"
 	"maps"
@@ -29,11 +28,6 @@ type emitter struct {
 func Emit(spec *model.Spec, pkg string) ([]byte, error) {
 	e := &emitter{spec: spec}
 	for _, decl := range spec.Decls {
-		if hasUnionOrLiteral(decl.Type) {
-			return nil, errors.New("goemit: unions are not implemented yet")
-		}
-	}
-	for _, decl := range spec.Decls {
 		if err := e.declaration(decl); err != nil {
 			return nil, err
 		}
@@ -46,24 +40,6 @@ func Emit(spec *model.Spec, pkg string) ([]byte, error) {
 	source.Write(e.body.Bytes())
 	source.WriteString(e.helperSource())
 	return format.Source(source.Bytes())
-}
-
-func hasUnionOrLiteral(t model.Type) bool {
-	switch typed := t.(type) {
-	case model.Union, model.Literal:
-		return true
-	case model.Array:
-		return hasUnionOrLiteral(typed.Elem)
-	case model.Map:
-		return hasUnionOrLiteral(typed.Value)
-	case model.Object:
-		for _, field := range typed.Fields {
-			if hasUnionOrLiteral(field.Type) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (e *emitter) imports() string {
@@ -95,6 +71,8 @@ func (e *emitter) declaration(decl model.Decl) error {
 		}
 	case model.Enum:
 		e.enum(decl, typed)
+	case model.Union:
+		return e.union(decl, typed)
 	default:
 		underlying, err := e.typeExpr(decl.Type)
 		if err != nil {
@@ -110,6 +88,9 @@ func (e *emitter) object(decl model.Decl, object model.Object) error {
 	e.comment(decl.Doc)
 	fmt.Fprintf(&e.body, "type %s struct {\n", decl.Name)
 	for _, field := range object.Fields {
+		if _, isLiteral := field.Type.(model.Literal); isLiteral {
+			continue
+		}
 		goType, options, err := e.fieldType(field)
 		if err != nil {
 			return err

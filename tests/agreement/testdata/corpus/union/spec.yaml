@@ -1,0 +1,38 @@
+openapi: 3.1.0
+components:
+  schemas:
+    Circle:
+      type: object
+      required: [kind, radius]
+      properties:
+        kind: { type: string, const: circle }
+        radius: { type: number, format: double }
+    Square:
+      type: object
+      required: [kind, side]
+      properties:
+        kind: { type: string, const: square }
+        side: { type: number, format: double }
+    Shape:
+      oneOf:
+        - $ref: '#/components/schemas/Circle'
+        - $ref: '#/components/schemas/Square'
+      discriminator:
+        propertyName: kind
+    Drawing:
+      type: object
+      required: [shapes]
+      properties:
+        shapes:
+          type: array
+          items: { $ref: '#/components/schemas/Shape' }
+        main: { $ref: '#/components/schemas/Shape' }
+    Frame:
+      type: object
+      required: [shape, backdrop]
+      properties:
+        shape: { $ref: '#/components/schemas/Shape' }
+        backdrop:
+          oneOf:
+            - $ref: '#/components/schemas/Shape'
+            - type: 'null'
