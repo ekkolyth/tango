@@ -44,10 +44,39 @@ func locate(t *testing.T, source, marker string, skip int) (int, int) {
 func ptr[T any](value T) *T { return &value }
 
 func clearPositions(declType model.Type) model.Type {
-	if primitive, ok := declType.(model.Primitive); ok {
-		primitive.Pos = model.Pos{}
-		primitive.PatternPos = model.Pos{}
-		return primitive
+	switch typed := declType.(type) {
+	case model.Primitive:
+		typed.Pos = model.Pos{}
+		typed.PatternPos = model.Pos{}
+		return typed
+	case model.Array:
+		typed.Pos = model.Pos{}
+		typed.Elem = clearPositions(typed.Elem)
+		return typed
+	case model.Map:
+		typed.Value = clearPositions(typed.Value)
+		return typed
+	case model.Object:
+		fields := make([]model.Field, len(typed.Fields))
+		for index, current := range typed.Fields {
+			current.Pos = model.Pos{}
+			current.Type = clearPositions(current.Type)
+			fields[index] = current
+		}
+		typed.Fields = fields
+		return typed
+	case model.Union:
+		typed.Pos = model.Pos{}
+		variants := make([]model.Ref, len(typed.Variants))
+		for index, variant := range typed.Variants {
+			variant.Pos = model.Pos{}
+			variants[index] = variant
+		}
+		typed.Variants = variants
+		return typed
+	case model.Ref:
+		typed.Pos = model.Pos{}
+		return typed
 	}
 	return declType
 }
@@ -290,12 +319,6 @@ func TestReadRefusals(t *testing.T) {
 			"alias", schemasHeader + "    A: {type: string, description: &d x}\n    B: {type: string, description: *d}\n", "&d", 0,
 			"YAML anchors and aliases are not supported",
 		},
-		{"ref not yet supported", schemaDoc(`{$ref: '#/components/schemas/B'}`), "$ref", 0, `"$ref" is not part of the TanGo dialect`},
-		{"oneOf not yet supported", schemaDoc(`{oneOf: []}`), "oneOf", 0, `"oneOf" is not part of the TanGo dialect`},
-		{"enum not yet supported", schemaDoc(`{type: string, enum: [a]}`), "enum", 0, `"enum" is not part of the TanGo dialect`},
-		{"array not yet supported", schemaDoc(`{type: array}`), "array", 0, `type "array" is not part of the TanGo dialect`},
-		{"object not yet supported", schemaDoc(`{type: object}`), "object", 0, `type "object" is not part of the TanGo dialect`},
-		{"type list not yet supported", schemaDoc(`{type: [string, "null"]}`), "[string", 0, `"type" is not part of the TanGo dialect`},
 	}
 
 	for _, test := range tests {
@@ -382,5 +405,395 @@ func TestReadYAMLErrorWithoutPositionIsAtOrigin(t *testing.T) {
 	}
 	if diagnostics[0].Line != 1 || diagnostics[0].Col != 1 {
 		t.Errorf("position = %d:%d, expected 1:1", diagnostics[0].Line, diagnostics[0].Col)
+	}
+}
+
+func TestReadAcceptsComposites(t *testing.T) {
+	const addressRef = `'#/components/schemas/Address'`
+	const circleRef = `'#/components/schemas/Circle'`
+	const squareRef = `'#/components/schemas/Square'`
+
+	tests := []struct {
+		name        string
+		schema      string
+		expected    model.Type
+		expectedDoc string
+	}{
+		{"enum", `{type: string, enum: [draft, sent]}`, model.Enum{Values: []string{"draft", "sent"}}, ""},
+		{
+			"enum with description", `{type: string, enum: [a-b, c_d], description: d}`,
+			model.Enum{Values: []string{"a-b", "c_d"}}, "d",
+		},
+		{
+			"array with minItems",
+			`{type: array, items: {type: string}, minItems: 1}`,
+			model.Array{Elem: model.Primitive{Kind: model.String}, MinItems: ptr(1)},
+			"",
+		},
+		{
+			"array of refs",
+			`{type: array, items: {$ref: ` + addressRef + `}, maxItems: 3, description: d}`,
+			model.Array{Elem: model.Ref{Name: "Address"}, MaxItems: ptr(3)},
+			"d",
+		},
+		{
+			"array of arrays",
+			`{type: array, items: {type: array, items: {type: boolean}}}`,
+			model.Array{Elem: model.Array{Elem: model.Primitive{Kind: model.Boolean}}},
+			"",
+		},
+		{
+			"map",
+			`{type: object, additionalProperties: {type: integer, format: int32}}`,
+			model.Map{Value: model.Primitive{Kind: model.Int32}},
+			"",
+		},
+		{
+			"map of refs",
+			`{type: object, additionalProperties: {$ref: ` + addressRef + `}}`,
+			model.Map{Value: model.Ref{Name: "Address"}},
+			"",
+		},
+		{
+			"object with required",
+			`{type: object, properties: {a: {type: string}, b: {type: boolean}}, required: [a]}`,
+			model.Object{Fields: []model.Field{
+				{Name: "a", Type: model.Primitive{Kind: model.String}, Required: true},
+				{Name: "b", Type: model.Primitive{Kind: model.Boolean}},
+			}},
+			"",
+		},
+		{"object with no properties", `{type: object, properties: {}}`, model.Object{Fields: []model.Field{}}, ""},
+		{
+			"field order follows the spec",
+			`{type: object, properties: {zed: {type: string}, alpha: {type: string}}}`,
+			model.Object{Fields: []model.Field{
+				{Name: "zed", Type: model.Primitive{Kind: model.String}},
+				{Name: "alpha", Type: model.Primitive{Kind: model.String}},
+			}},
+			"",
+		},
+		{
+			"nullable list, null last",
+			`{type: object, properties: {a: {type: [string, "null"]}}}`,
+			model.Object{Fields: []model.Field{{Name: "a", Type: model.Primitive{Kind: model.String}, Nullable: true}}},
+			"",
+		},
+		{
+			"nullable list, null first",
+			`{type: object, properties: {a: {type: ["null", string]}}}`,
+			model.Object{Fields: []model.Field{{Name: "a", Type: model.Primitive{Kind: model.String}, Nullable: true}}},
+			"",
+		},
+		{
+			"field ref with description",
+			`{type: object, properties: {a: {$ref: ` + addressRef + `, description: d}}}`,
+			model.Object{Fields: []model.Field{{Name: "a", Doc: "d", Type: model.Ref{Name: "Address"}}}},
+			"",
+		},
+		{
+			"nullable ref, null last",
+			`{type: object, properties: {a: {oneOf: [{$ref: ` + addressRef + `}, {type: "null"}]}}}`,
+			model.Object{Fields: []model.Field{{Name: "a", Type: model.Ref{Name: "Address"}, Nullable: true}}},
+			"",
+		},
+		{
+			"nullable ref, null first",
+			`{type: object, properties: {a: {oneOf: [{type: "null"}, {$ref: ` + addressRef + `}]}}}`,
+			model.Object{Fields: []model.Field{{Name: "a", Type: model.Ref{Name: "Address"}, Nullable: true}}},
+			"",
+		},
+		{
+			"literal field",
+			`{type: object, properties: {kind: {type: string, const: circle}}}`,
+			model.Object{Fields: []model.Field{{Name: "kind", Type: model.Literal{Value: "circle"}}}},
+			"",
+		},
+		{
+			"union without mapping",
+			`{oneOf: [{$ref: ` + circleRef + `}, {$ref: ` + squareRef + `}], discriminator: {propertyName: kind}}`,
+			model.Union{
+				Discriminator: "kind",
+				Variants:      []model.Ref{{Name: "Circle"}, {Name: "Square"}},
+			},
+			"",
+		},
+		{
+			"union with mapping",
+			`{oneOf: [{$ref: ` + circleRef + `}, {$ref: ` + squareRef + `}], description: d, ` +
+				`discriminator: {propertyName: kind, mapping: {circle: ` + circleRef + `, square: ` + squareRef + `}}}`,
+			model.Union{
+				Discriminator: "kind",
+				Variants:      []model.Ref{{Name: "Circle"}, {Name: "Square"}},
+				Mapping:       map[string]string{"circle": "Circle", "square": "Square"},
+			},
+			"d",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			spec, diagnostics := read(t, schemaDoc(test.schema))
+			if len(diagnostics) != 0 {
+				t.Fatalf("diagnostics = %v, expected none", diagnostics)
+			}
+			decl, ok := spec.Lookup("T")
+			if !ok {
+				t.Fatal("declaration T not found")
+			}
+			if got := clearPositions(decl.Type); !reflect.DeepEqual(got, test.expected) {
+				t.Errorf("Type = %#v, expected %#v", got, test.expected)
+			}
+			if decl.Doc != test.expectedDoc {
+				t.Errorf("Doc = %q, expected %q", decl.Doc, test.expectedDoc)
+			}
+		})
+	}
+}
+
+func TestReadRecordsCompositePositions(t *testing.T) {
+	source := schemaDoc(`{type: object, properties: {a: {$ref: '#/components/schemas/B'}}}`)
+	spec, diagnostics := read(t, source)
+	if len(diagnostics) != 0 {
+		t.Fatalf("diagnostics = %v, expected none", diagnostics)
+	}
+	decl, _ := spec.Lookup("T")
+	fieldNode := decl.Type.(model.Object).Fields[0]
+
+	fieldLine, fieldCol := locate(t, source, "a:", 0)
+	refLine, refCol := locate(t, source, "'#/components", 0)
+	if expected := (model.Pos{Line: fieldLine, Col: fieldCol}); fieldNode.Pos != expected {
+		t.Errorf("Field.Pos = %v, expected %v", fieldNode.Pos, expected)
+	}
+	if expected := (model.Pos{Line: refLine, Col: refCol}); fieldNode.Type.(model.Ref).Pos != expected {
+		t.Errorf("Ref.Pos = %v, expected %v", fieldNode.Type.(model.Ref).Pos, expected)
+	}
+}
+
+func TestReadCompositeRefusals(t *testing.T) {
+	const refB = `'#/components/schemas/B'`
+	const refC = `'#/components/schemas/C'`
+	const inlineAdvice = "is not supported; declare it under components/schemas and use $ref"
+	const nullAdvice = "null is only allowed on an object field"
+
+	tests := []struct {
+		name     string
+		schema   string
+		marker   string
+		skip     int
+		expected string
+	}{
+		{"anyOf", `{anyOf: [{type: string}]}`, "anyOf", 0, "anyOf is not supported; use oneOf with a discriminator"},
+		{"allOf", `{allOf: [{type: string}]}`, "allOf", 0, "allOf is not supported; write the properties out in one object"},
+		{"not", `{type: string, not: {}}`, "not", 0, `"not" is not supported`},
+		{"if", `{type: string, if: {}}`, "if:", 0, `"if" is not supported`},
+		{"then", `{type: string, then: {}}`, "then", 0, `"then" is not supported`},
+		{"else", `{type: string, else: {}}`, "else", 0, `"else" is not supported`},
+		{
+			"inline object in a field", `{type: object, properties: {a: {type: object, properties: {b: {type: string}}}}}`,
+			"object", 1, "inline object " + inlineAdvice,
+		},
+		{
+			"inline object in an element", `{type: array, items: {type: object, properties: {a: {type: string}}}}`,
+			"object", 0, "inline object " + inlineAdvice,
+		},
+		{
+			"inline enum in a field", `{type: object, properties: {a: {type: string, enum: [x]}}}`,
+			"enum", 0, "inline enum " + inlineAdvice,
+		},
+		{
+			"inline enum in an element", `{type: array, items: {type: string, enum: [x]}}`,
+			"enum", 0, "inline enum " + inlineAdvice,
+		},
+		{
+			"inline union in a field",
+			`{type: object, properties: {a: {oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k}}}}`,
+			"oneOf", 0, "inline union " + inlineAdvice,
+		},
+		{
+			"ref as a declaration", `{$ref: ` + refB + `}`, "$ref", 0,
+			`a schema cannot be only a $ref; reference "B" directly where it is used`,
+		},
+		{"const on a declaration", `{type: string, const: a}`, "const", 0, "const is only supported on an object field"},
+		{"const on an element", `{type: array, items: {type: string, const: a}}`, "const", 0, "const is only supported on an object field"},
+		{
+			"const beside format", `{type: object, properties: {a: {type: string, const: a, format: uuid}}}`,
+			"format", 0, `"format" is not allowed beside const`,
+		},
+		{
+			"const not a string", `{type: object, properties: {a: {type: string, const: 5}}}`,
+			"5", 0, `"const" must be a string`,
+		},
+		{
+			"const on an integer", `{type: object, properties: {a: {type: integer, format: int32, const: 5}}}`,
+			"const", 0, `"const" is not allowed on a integer`,
+		},
+		{
+			"ref to another file", `{type: object, properties: {a: {$ref: './other.yaml#/Foo'}}}`,
+			`'./other.yaml#/Foo'`, 0,
+			`$ref must be "#/components/schemas/<Name>"; other files and paths are not supported`,
+		},
+		{
+			"ref to a path", `{type: object, properties: {a: {$ref: '#/components/parameters/B'}}}`,
+			`'#/components/parameters/B'`, 0,
+			`$ref must be "#/components/schemas/<Name>"; other files and paths are not supported`,
+		},
+		{
+			"ref that is not a string", `{type: object, properties: {a: {$ref: [x]}}}`,
+			"[x]", 0,
+			`$ref must be "#/components/schemas/<Name>"; other files and paths are not supported`,
+		},
+		{
+			"key beside ref", `{type: object, properties: {a: {$ref: ` + refB + `, minLength: 1}}}`,
+			"minLength", 0, `"minLength" is not allowed beside $ref`,
+		},
+		{
+			"two types in a list", `{type: object, properties: {a: {type: [string, integer]}}}`,
+			"[string", 0, `type list must be exactly [T, "null"]`,
+		},
+		{
+			"one type in a list", `{type: object, properties: {a: {type: [string]}}}`,
+			"[string", 0, `type list must be exactly [T, "null"]`,
+		},
+		{
+			"three types in a list", `{type: object, properties: {a: {type: [string, integer, "null"]}}}`,
+			"[string", 0, `type list must be exactly [T, "null"]`,
+		},
+		{"null twice in a list", `{type: object, properties: {a: {type: ["null", "null"]}}}`, `["null"`, 0, `type list must be exactly [T, "null"]`},
+		{"nullable type on a declaration", `{type: [string, "null"]}`, "[string", 0, nullAdvice},
+		{"nullable type on an element", `{type: array, items: {type: [string, "null"]}}`, "[string", 0, nullAdvice},
+		{
+			"nullable ref on an element", `{type: array, items: {oneOf: [{$ref: ` + refB + `}, {type: "null"}]}}`,
+			"oneOf", 0, nullAdvice,
+		},
+		{
+			"nullable ref on a declaration", `{oneOf: [{$ref: ` + refB + `}, {type: "null"}]}`,
+			"oneOf", 0, nullAdvice,
+		},
+		{"oneOf without a discriminator", `{oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}]}`, "oneOf", 0, "oneOf needs a discriminator with a propertyName"},
+		{
+			"discriminator without a propertyName",
+			`{oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {mapping: {}}}`,
+			"{mapping", 0, "oneOf needs a discriminator with a propertyName",
+		},
+		{
+			"oneOf entry that is not a ref",
+			`{oneOf: [{$ref: ` + refB + `}, {type: string}], discriminator: {propertyName: k}}`,
+			"{type: string}", 0, "oneOf entries must each be a $ref",
+		},
+		{
+			"oneOf entry with a sibling key",
+			`{oneOf: [{$ref: ` + refB + `, description: d}, {$ref: ` + refC + `}], discriminator: {propertyName: k}}`,
+			"{$ref: " + refB, 0, "oneOf entries must each be a $ref",
+		},
+		{
+			"oneOf with one entry", `{oneOf: [{$ref: ` + refB + `}], discriminator: {propertyName: k}}`,
+			"[{$ref", 0, "oneOf needs at least two entries",
+		},
+		{"oneOf that is not a list", `{oneOf: x}`, "x", 0, "oneOf must be a list of schemas"},
+		{
+			"key beside oneOf",
+			`{oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k}, type: string}`,
+			"type", 0, `"type" is not allowed beside oneOf`,
+		},
+		{
+			"mapping value that is not a schema ref",
+			`{oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k, mapping: {b: Bee}}}`,
+			"Bee", 0, `$ref must be "#/components/schemas/<Name>"; other files and paths are not supported`,
+		},
+		{
+			"duplicate property", `{type: object, properties: {a: {type: string}, a: {type: string}}}`,
+			"a:", 1, `duplicate key "a"`,
+		},
+		{
+			"duplicate mapping tag",
+			`{oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k, mapping: {b: ` + refB + `, b: ` + refC + `}}}`,
+			"b:", 1, `duplicate key "b"`,
+		},
+		{
+			"properties and additionalProperties", `{type: object, properties: {}, additionalProperties: {type: string}}`,
+			"additionalProperties", 0, "additionalProperties is not supported on an object with properties",
+		},
+		{"additionalProperties true", `{type: object, additionalProperties: true}`, "true", 0, "additionalProperties must be a schema"},
+		{"additionalProperties false", `{type: object, additionalProperties: false}`, "false", 0, "additionalProperties must be a schema"},
+		{"object with neither", `{type: object}`, "object", 0, `object needs "properties" or "additionalProperties"`},
+		{
+			"required names a missing property", `{type: object, properties: {a: {type: string}}, required: [b]}`,
+			"b]", 0, `required property "b" is not declared in properties`,
+		},
+		{
+			"required lists a name twice", `{type: object, properties: {a: {type: string}}, required: [a, a]}`,
+			"a]", 0, `required lists "a" twice`,
+		},
+		{
+			"required is not a list", `{type: object, properties: {a: {type: string}}, required: a}`,
+			"a}", 0, `"required" must be a list of property names`,
+		},
+		{
+			"properties is not a mapping", `{type: object, properties: [a]}`,
+			"[a]", 0, `"properties" must be a mapping`,
+		},
+		{
+			"capitalised property", `{type: object, properties: {Email: {type: string}}}`,
+			"Email", 0, `property name "Email" must start with a lowercase letter and use only letters, digits, and underscores`,
+		},
+		{
+			"underscore property", `{type: object, properties: {_id: {type: string}}}`,
+			"_id", 0, `property name "_id" must start with a lowercase letter and use only letters, digits, and underscores`,
+		},
+		{"array without items", `{type: array}`, "array", 0, `array needs "items"`},
+		{"array items not a mapping", `{type: array, items: x}`, "x", 0, "schema must be a mapping"},
+		{"empty enum", `{type: string, enum: []}`, "[]", 0, "enum needs at least one value"},
+		{"enum that is not a list", `{type: string, enum: x}`, "x", 0, `"enum" must be a list`},
+		{
+			"enum value with spaces", `{type: string, enum: ["two words"]}`,
+			`"two words"`, 0,
+			`enum value "two words" must be a string of letters, digits, hyphens, and underscores, starting with a letter`,
+		},
+		{
+			"enum value that is a number", `{type: string, enum: [5]}`,
+			"5", 0, `enum value 5 must be a string of letters, digits, hyphens, and underscores, starting with a letter`,
+		},
+		{"enum lists a value twice", `{type: string, enum: [a, a]}`, "a]", 0, `enum lists "a" twice`},
+		{"enum beside another key", `{type: string, enum: [a], minLength: 1}`, "minLength", 0, `"minLength" is not allowed beside enum`},
+		{"items on a string", `{type: string, items: {type: string}}`, "items", 0, `"items" is not allowed on a string`},
+		{"enum on an integer", `{type: integer, format: int32, enum: [a]}`, "enum", 0, `"enum" is not allowed on a integer`},
+		{"minimum on an array", `{type: array, items: {type: string}, minimum: 1}`, "minimum", 0, `"minimum" is not allowed on a array`},
+		{"minLength on an object", `{type: object, properties: {}, minLength: 1}`, "minLength", 0, `"minLength" is not allowed on a object`},
+		{"required on a map", `{type: object, additionalProperties: {type: string}, required: [a]}`, "required", 0, `"required" is not allowed on a object`},
+		{
+			"nullable", `{type: string, nullable: true}`, "nullable", 0,
+			`nullable is OpenAPI 3.0; write type: [T, "null"] on an object field`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := schemaDoc(test.schema)
+			_, diagnostics := read(t, source)
+			if len(diagnostics) != 1 {
+				t.Fatalf("diagnostics = %v, expected exactly one", diagnostics)
+			}
+			line, col := locate(t, source, test.marker, test.skip)
+			expected := diag.Diagnostic{File: "api.yaml", Line: line, Col: col, Message: test.expected}
+			if diagnostics[0] != expected {
+				t.Errorf("diagnostic = %v, expected %v", diagnostics[0], expected)
+			}
+		})
+	}
+}
+
+func TestReadRefusedFieldKeepsTheDeclarationInvalid(t *testing.T) {
+	source := schemasHeader + "    Bad: {type: object, properties: {a: {type: array}}}\n    Good: {type: boolean}\n"
+	spec, diagnostics := read(t, source)
+	if len(diagnostics) != 1 {
+		t.Fatalf("diagnostics = %v, expected one", diagnostics)
+	}
+	bad, _ := spec.Lookup("Bad")
+	if _, isInvalid := bad.Type.(model.Invalid); !isInvalid {
+		t.Errorf("Bad = %#v, expected model.Invalid", bad.Type)
+	}
+	if _, ok := spec.Lookup("Good"); !ok {
+		t.Error("declaration Good not found")
 	}
 }

@@ -111,7 +111,8 @@ func (r *reader) readDeclarations(schemas *yaml.Node, spec *model.Spec) {
 			}
 			decl.Type = model.Invalid{}
 		} else {
-			decl.Type, decl.Doc = r.readSchema(value, declaration)
+			result := r.readSchema(value, declaration)
+			decl.Type, decl.Doc = result.schemaType, result.doc
 		}
 		spec.Decls = append(spec.Decls, decl)
 	}
