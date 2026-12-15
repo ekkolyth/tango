@@ -1,0 +1,22 @@
+openapi: 3.1.0
+components:
+  schemas:
+    UserID:
+      type: string
+      format: uuid
+    Tags:
+      type: array
+      items: { type: string }
+    Scores:
+      type: object
+      additionalProperties: { type: number, format: double }
+    Stamp:
+      type: string
+      format: date-time
+    Holder:
+      type: object
+      required: [id, scores]
+      properties:
+        id: { $ref: '#/components/schemas/UserID' }
+        scores: { $ref: '#/components/schemas/Scores' }
+        tags: { $ref: '#/components/schemas/Tags' }
