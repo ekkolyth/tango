@@ -330,40 +330,40 @@ func (v Drawing) MarshalJSON() ([]byte, error) {
 func (v Drawing) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "shapes")
-		if v.Shapes != nil {
-			for index0, item0 := range v.Shapes {
-				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-				switch variant1 := item0.(type) {
-				case Circle:
+		for index0, item0 := range v.Shapes {
+			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
+			switch variant1 := item0.(type) {
+			case Circle:
+				variant1.tangoValidate(elementPath0, issues)
+			case *Circle:
+				if variant1 != nil {
 					variant1.tangoValidate(elementPath0, issues)
-				case *Circle:
-					if variant1 != nil {
-						variant1.tangoValidate(elementPath0, issues)
-					}
-				case Square:
+				}
+			case Square:
+				variant1.tangoValidate(elementPath0, issues)
+			case *Square:
+				if variant1 != nil {
 					variant1.tangoValidate(elementPath0, issues)
-				case *Square:
-					if variant1 != nil {
-						variant1.tangoValidate(elementPath0, issues)
-					}
 				}
 			}
 		}
 	}
 	{
 		fieldPath := tangoJoin(path, "main")
-		switch variant0 := v.Main.(type) {
-		case Circle:
-			variant0.tangoValidate(fieldPath, issues)
-		case *Circle:
-			if variant0 != nil {
+		if v.Main != nil {
+			switch variant0 := v.Main.(type) {
+			case Circle:
 				variant0.tangoValidate(fieldPath, issues)
-			}
-		case Square:
-			variant0.tangoValidate(fieldPath, issues)
-		case *Square:
-			if variant0 != nil {
+			case *Circle:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
+			case Square:
 				variant0.tangoValidate(fieldPath, issues)
+			case *Square:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
 			}
 		}
 	}
@@ -485,18 +485,20 @@ func (v Frame) tangoValidate(path string, issues *[]tango.Issue) {
 	}
 	{
 		fieldPath := tangoJoin(path, "backdrop")
-		switch variant0 := v.Backdrop.(type) {
-		case Circle:
-			variant0.tangoValidate(fieldPath, issues)
-		case *Circle:
-			if variant0 != nil {
+		if v.Backdrop != nil {
+			switch variant0 := v.Backdrop.(type) {
+			case Circle:
 				variant0.tangoValidate(fieldPath, issues)
-			}
-		case Square:
-			variant0.tangoValidate(fieldPath, issues)
-		case *Square:
-			if variant0 != nil {
+			case *Circle:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
+			case Square:
 				variant0.tangoValidate(fieldPath, issues)
+			case *Square:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
 			}
 		}
 	}

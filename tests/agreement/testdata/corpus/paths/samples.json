@@ -1,0 +1,16 @@
+[
+  {"name": "all valid", "type": "Paths", "accept": true, "json": {"byName": {"a": {"code": "ab"}}, "nick": "nn", "grid": [["a"]], "roles": ["admin"], "shapes": [{"kind": "circle", "radius": 1}]}},
+  {"name": "null nick", "type": "Paths", "accept": true, "json": {"byName": {}, "nick": null, "grid": [], "roles": [], "shapes": []}},
+  {"name": "map value too short", "type": "Paths", "accept": false, "json": {"byName": {"a": {"code": "x"}}, "grid": [], "roles": [], "shapes": []}},
+  {"name": "nick too short", "type": "Paths", "accept": false, "json": {"byName": {}, "nick": "n", "grid": [], "roles": [], "shapes": []}},
+  {"name": "empty inner array", "type": "Paths", "accept": false, "json": {"byName": {}, "grid": [["a"], []], "roles": [], "shapes": []}},
+  {"name": "role not in enum", "type": "Paths", "accept": false, "json": {"byName": {}, "grid": [], "roles": ["root"], "shapes": []}},
+  {"name": "circle radius below minimum", "type": "Paths", "accept": false, "json": {"byName": {}, "grid": [], "roles": [], "shapes": [{"kind": "circle", "radius": 0}]}},
+  {"name": "square side below minimum", "type": "Paths", "accept": false, "json": {"byName": {}, "grid": [], "roles": [], "shapes": [{"kind": "square", "side": 0}]}},
+  {"name": "tags with item", "type": "Tags", "accept": true, "json": ["a"]},
+  {"name": "tags empty", "type": "Tags", "accept": false, "json": []},
+  {"name": "nils with items", "type": "Nils", "accept": true, "json": {"list": ["a"], "grid": [["a"]], "tags": ["a"]}},
+  {"name": "nils with empty list", "type": "Nils", "accept": false, "json": {"list": [], "grid": [["a"]], "tags": ["a"]}},
+  {"name": "nils with empty row", "type": "Nils", "accept": false, "json": {"list": ["a"], "grid": [[]], "tags": ["a"]}},
+  {"name": "nils with empty tags", "type": "Nils", "accept": false, "json": {"list": ["a"], "grid": [["a"]], "tags": []}}
+]

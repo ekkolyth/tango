@@ -260,18 +260,16 @@ func (v Rules) tangoValidate(path string, issues *[]tango.Issue) {
 	}
 	{
 		fieldPath := tangoJoin(path, "ids")
-		if v.Ids != nil {
-			if len(v.Ids) < 1 {
-				*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must have at least 1 items"})
-			}
-			if len(v.Ids) > 3 {
-				*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must have at most 3 items"})
-			}
-			for index0, item0 := range v.Ids {
-				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-				if !tangoIsUUID(item0) {
-					*issues = append(*issues, tango.Issue{Path: elementPath0, Message: "must be a UUID"})
-				}
+		if len(v.Ids) < 1 {
+			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must have at least 1 items"})
+		}
+		if len(v.Ids) > 3 {
+			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must have at most 3 items"})
+		}
+		for index0, item0 := range v.Ids {
+			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
+			if !tangoIsUUID(item0) {
+				*issues = append(*issues, tango.Issue{Path: elementPath0, Message: "must be a UUID"})
 			}
 		}
 	}

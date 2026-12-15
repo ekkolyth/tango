@@ -174,3 +174,113 @@ func TestNilUnionEncoding(t *testing.T) {
 		}
 	}
 }
+
+const validationPathsRunner = `package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+
+	"agreementcase/api"
+	"github.com/ekkolyth/tango"
+)
+
+const bad = ` + "`" + `{
+	"byName": {"z": {"code": "x"}, "a": {"code": "y"}},
+	"nick": "n",
+	"grid": [["a"], []],
+	"roles": ["admin", "root"],
+	"shapes": [{"kind": "circle", "radius": 0}, {"kind": "square", "side": 5}, {"kind": "square", "side": 0}]
+}` + "`" + `
+
+func main() {
+	var value api.Paths
+	if err := json.Unmarshal([]byte(bad), &value); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	var validation *tango.ValidationError
+	if !errors.As(value.Validate(), &validation) {
+		fmt.Fprintln(os.Stderr, "Validate returned no ValidationError")
+		os.Exit(1)
+	}
+	for _, issue := range validation.Issues {
+		fmt.Printf("%s\t%s\n", issue.Path, issue.Message)
+	}
+}
+`
+
+const validationNilRunner = `package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"agreementcase/api"
+	"github.com/ekkolyth/tango"
+)
+
+func print(label string, err error) {
+	var validation *tango.ValidationError
+	if !errors.As(err, &validation) {
+		fmt.Fprintln(os.Stderr, label, "returned no ValidationError")
+		os.Exit(1)
+	}
+	for _, issue := range validation.Issues {
+		fmt.Printf("%s\t%s\n", issue.Path, issue.Message)
+	}
+}
+
+func main() {
+	print("Nils", api.Nils{Grid: [][]string{nil}}.Validate())
+	print("Tags", api.Tags(nil).Validate())
+}
+`
+
+func runValidationRunner(t *testing.T, caseName, source string) []string {
+	t.Helper()
+	dir := goModuleFor(t, generateCase(t, caseName))
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".")
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
+	}
+	return strings.Split(strings.TrimSpace(stdout.String()), "\n")
+}
+
+func TestValidationPaths(t *testing.T) {
+	expected := []string{
+		"byName[\"a\"].code\tmust be at least 2 characters long",
+		"byName[\"z\"].code\tmust be at least 2 characters long",
+		"nick\tmust be at least 2 characters long",
+		"grid[1]\tmust have at least 1 items",
+		"roles[1]\tmust be one of \"admin\", \"user\"",
+		"shapes[0].radius\tmust be at least 1",
+		"shapes[2].side\tmust be at least 1",
+	}
+	got := runValidationRunner(t, "paths", validationPathsRunner)
+	if !reflect.DeepEqual(got, expected) {
+		t.Errorf("issues are %q, expected %q", got, expected)
+	}
+}
+
+// a nil slice is sent as [], so it is validated as an empty array
+func TestValidationNilSlices(t *testing.T) {
+	expected := []string{
+		"list\tmust have at least 1 items",
+		"grid[0]\tmust have at least 1 items",
+		"tags\tmust have at least 1 items",
+		"\tmust have at least 1 items",
+	}
+	got := runValidationRunner(t, "paths", validationNilRunner)
+	if !reflect.DeepEqual(got, expected) {
+		t.Errorf("issues are %q, expected %q", got, expected)
+	}
+}

@@ -85,6 +85,11 @@ func (e *emitter) validateField(out *bytes.Buffer, field model.Field) error {
 		}
 	default:
 		err = e.validateValue(&checks, field.Type, access, "fieldPath", 0)
+		// nil is the absent or null value only when the field may be left out
+		// or null; a required non-null field sends nil as []
+		if checks.Len() > 0 && (!field.Required || field.Nullable) && nilable(e.spec, field.Type) {
+			checks = wrapChecks(checks, fmt.Sprintf("if %s != nil {\n", access))
+		}
 	}
 	if err != nil {
 		return err
@@ -159,7 +164,6 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 	if rules.Len() == 0 && elements.Len() == 0 {
 		return nil
 	}
-	fmt.Fprintf(out, "if %s != nil {\n", access)
 	out.Write(rules.Bytes())
 	if elements.Len() > 0 {
 		e.use("fmt")
@@ -167,7 +171,6 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 		out.Write(elements.Bytes())
 		out.WriteString("}\n")
 	}
-	out.WriteString("}\n")
 	return nil
 }
 

@@ -286,7 +286,9 @@ func (v Holder) tangoValidate(path string, issues *[]tango.Issue) {
 	}
 	{
 		fieldPath := tangoJoin(path, "tags")
-		v.Tags.tangoValidate(fieldPath, issues)
+		if v.Tags != nil {
+			v.Tags.tangoValidate(fieldPath, issues)
+		}
 	}
 }
 
