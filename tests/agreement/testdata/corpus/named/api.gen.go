@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -65,7 +66,12 @@ func (v Tags) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("[]"), nil
 	}
-	return json.Marshal([]string(v))
+	return func(value []string) ([]byte, error) {
+		if value == nil {
+			return []byte("[]"), nil
+		}
+		return json.Marshal(value)
+	}([]string(v))
 }
 
 type Scores map[string]float64
@@ -103,7 +109,12 @@ func (v Scores) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("{}"), nil
 	}
-	return json.Marshal(map[string]float64(v))
+	return func(value map[string]float64) ([]byte, error) {
+		if value == nil {
+			return []byte("{}"), nil
+		}
+		return json.Marshal(value)
+	}(map[string]float64(v))
 }
 
 type Stamp time.Time
@@ -210,6 +221,325 @@ func (v Holder) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+type Matrix [][]string
+
+func (v *Matrix) UnmarshalJSON(data []byte) error {
+	var value [][]string
+	{
+		items0, err := tangoArray(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		elements0 := make([][]string, len(items0))
+		for index0, item0 := range items0 {
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%d]", "", index0), errors.New("must not be null"))
+			}
+			{
+				items1, err := tangoArray(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%d]", "", index0), err)
+				}
+				elements1 := make([]string, len(items1))
+				for index1, item1 := range items1 {
+					if tangoIsNull(item1) {
+						return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "", index0), index1), errors.New("must not be null"))
+					}
+					{
+						decoded2, err := tangoString(item1)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "", index0), index1), err)
+						}
+						elements1[index1] = decoded2
+					}
+				}
+				elements0[index0] = elements1
+			}
+		}
+		value = elements0
+	}
+	*v = Matrix(value)
+	return nil
+}
+
+func (v Matrix) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("[]"), nil
+	}
+	return func(value [][]string) ([]byte, error) {
+		if value == nil {
+			return []byte("[]"), nil
+		}
+		parts := make([]json.RawMessage, len(value))
+		for key, item := range value {
+			encoded, err := func(value []string) ([]byte, error) {
+				if value == nil {
+					return []byte("[]"), nil
+				}
+				return json.Marshal(value)
+			}(item)
+			if err != nil {
+				return nil, err
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}([][]string(v))
+}
+
+type Groups map[string][]string
+
+func (v *Groups) UnmarshalJSON(data []byte) error {
+	var value map[string][]string
+	{
+		entries0, err := tangoObject(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		values0 := make(map[string][]string, len(entries0))
+		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+			item0 := entries0[key0]
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
+			}
+			var value0 []string
+			{
+				items1, err := tangoArray(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%q]", "", key0), err)
+				}
+				elements1 := make([]string, len(items1))
+				for index1, item1 := range items1 {
+					if tangoIsNull(item1) {
+						return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%q]", "", key0), index1), errors.New("must not be null"))
+					}
+					{
+						decoded2, err := tangoString(item1)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%q]", "", key0), index1), err)
+						}
+						elements1[index1] = decoded2
+					}
+				}
+				value0 = elements1
+			}
+			values0[key0] = value0
+		}
+		value = values0
+	}
+	*v = Groups(value)
+	return nil
+}
+
+func (v Groups) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("{}"), nil
+	}
+	return func(value map[string][]string) ([]byte, error) {
+		if value == nil {
+			return []byte("{}"), nil
+		}
+		parts := make(map[string]json.RawMessage, len(value))
+		for key, item := range value {
+			encoded, err := func(value []string) ([]byte, error) {
+				if value == nil {
+					return []byte("[]"), nil
+				}
+				return json.Marshal(value)
+			}(item)
+			if err != nil {
+				return nil, err
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}(map[string][]string(v))
+}
+
+type Grid struct {
+	Rows   [][]int32                     `json:"rows"`
+	ByName map[string]map[string]float64 `json:"byName"`
+}
+
+func (v *Grid) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Grid
+	{
+		raw, present := fields["rows"]
+		if !present {
+			return tangoAt("rows", errors.New("missing required property \"rows\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("rows", errors.New("property \"rows\" must not be null"))
+		}
+		{
+			items0, err := tangoArray(raw)
+			if err != nil {
+				return tangoAt("rows", err)
+			}
+			elements0 := make([][]int32, len(items0))
+			for index0, item0 := range items0 {
+				if tangoIsNull(item0) {
+					return tangoAt(fmt.Sprintf("%s[%d]", "rows", index0), errors.New("must not be null"))
+				}
+				{
+					items1, err := tangoArray(item0)
+					if err != nil {
+						return tangoAt(fmt.Sprintf("%s[%d]", "rows", index0), err)
+					}
+					elements1 := make([]int32, len(items1))
+					for index1, item1 := range items1 {
+						if tangoIsNull(item1) {
+							return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "rows", index0), index1), errors.New("must not be null"))
+						}
+						{
+							decoded2, err := tangoInt32(item1)
+							if err != nil {
+								return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "rows", index0), index1), err)
+							}
+							elements1[index1] = decoded2
+						}
+					}
+					elements0[index0] = elements1
+				}
+			}
+			result.Rows = elements0
+		}
+	}
+	{
+		raw, present := fields["byName"]
+		if !present {
+			return tangoAt("byName", errors.New("missing required property \"byName\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("byName", errors.New("property \"byName\" must not be null"))
+		}
+		{
+			entries0, err := tangoObject(raw)
+			if err != nil {
+				return tangoAt("byName", err)
+			}
+			values0 := make(map[string]map[string]float64, len(entries0))
+			for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+				item0 := entries0[key0]
+				if tangoIsNull(item0) {
+					return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New("must not be null"))
+				}
+				var value0 map[string]float64
+				{
+					entries1, err := tangoObject(item0)
+					if err != nil {
+						return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), err)
+					}
+					values1 := make(map[string]float64, len(entries1))
+					for _, key1 := range slices.Sorted(maps.Keys(entries1)) {
+						item1 := entries1[key1]
+						if tangoIsNull(item1) {
+							return tangoAt(fmt.Sprintf("%s[%q]", fmt.Sprintf("%s[%q]", "byName", key0), key1), errors.New("must not be null"))
+						}
+						var value1 float64
+						{
+							decoded2, err := tangoFloat64(item1)
+							if err != nil {
+								return tangoAt(fmt.Sprintf("%s[%q]", fmt.Sprintf("%s[%q]", "byName", key0), key1), err)
+							}
+							value1 = decoded2
+						}
+						values1[key1] = value1
+					}
+					value0 = values1
+				}
+				values0[key0] = value0
+			}
+			result.ByName = values0
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Grid) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	if encoded, err := func(value [][]int32) ([]byte, error) {
+		if value == nil {
+			return []byte("[]"), nil
+		}
+		parts := make([]json.RawMessage, len(value))
+		for key, item := range value {
+			encoded, err := func(value []int32) ([]byte, error) {
+				if value == nil {
+					return []byte("[]"), nil
+				}
+				return json.Marshal(value)
+			}(item)
+			if err != nil {
+				return nil, err
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}(v.Rows); err != nil {
+		if failure == nil {
+			failure = tangoAt("rows", err)
+		}
+	} else {
+		write("rows", json.RawMessage(encoded))
+	}
+	if encoded, err := func(value map[string]map[string]float64) ([]byte, error) {
+		if value == nil {
+			return []byte("{}"), nil
+		}
+		parts := make(map[string]json.RawMessage, len(value))
+		for key, item := range value {
+			encoded, err := func(value map[string]float64) ([]byte, error) {
+				if value == nil {
+					return []byte("{}"), nil
+				}
+				return json.Marshal(value)
+			}(item)
+			if err != nil {
+				return nil, err
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}(v.ByName); err != nil {
+		if failure == nil {
+			failure = tangoAt("byName", err)
+		}
+	} else {
+		write("byName", json.RawMessage(encoded))
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -249,6 +579,43 @@ func tangoString(raw json.RawMessage) (string, error) {
 		return "", err
 	}
 	return text, nil
+}
+
+func tangoInt32(raw json.RawMessage) (int32, error) {
+	number, err := tangoInt64(raw)
+	if err != nil {
+		return 0, err
+	}
+	if number < math.MinInt32 || number > math.MaxInt32 {
+		return 0, fmt.Errorf("integer %d is outside the int32 range", number)
+	}
+	return int32(number), nil
+}
+
+// any spelling of an integral value counts, as it does for JSON.parse
+func tangoInt64(raw json.RawMessage) (int64, error) {
+	text := string(bytes.TrimSpace(raw))
+	if text == "" || (text[0] != '-' && (text[0] < '0' || text[0] > '9')) {
+		return 0, errors.New("expected an integer")
+	}
+	number, err := strconv.ParseInt(text, 10, 64)
+	if err == nil {
+		return number, nil
+	}
+	if errors.Is(err, strconv.ErrRange) {
+		return 0, fmt.Errorf("integer %s is out of range", text)
+	}
+	spelled, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		return 0, fmt.Errorf("integer %s is out of range", text)
+	}
+	if spelled != math.Trunc(spelled) {
+		return 0, fmt.Errorf("number %s is not an integer", text)
+	}
+	if spelled < -9223372036854775808 || spelled >= 9223372036854775808 {
+		return 0, fmt.Errorf("integer %s is out of range", text)
+	}
+	return int64(spelled), nil
 }
 
 func tangoFloat64(raw json.RawMessage) (float64, error) {

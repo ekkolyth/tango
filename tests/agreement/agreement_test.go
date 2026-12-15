@@ -1,8 +1,12 @@
 package agreement
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -50,5 +54,54 @@ func TestZeroValues(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+const nestedNilRunner = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"agreementcase/api"
+)
+
+func main() {
+	values := []any{
+		api.Matrix{nil, {"a"}},
+		api.Groups{"a": nil},
+		api.Grid{Rows: [][]int32{nil}, ByName: map[string]map[string]float64{"a": nil}},
+	}
+	for _, value := range values {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(string(encoded))
+	}
+}
+`
+
+func TestNestedNilEncoding(t *testing.T) {
+	dir := goModuleFor(t, generateCase(t, "named"))
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(nestedNilRunner), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".")
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
+	}
+	expected := []string{
+		`[[],["a"]]`,
+		`{"a":[]}`,
+		`{"rows":[[]],"byName":{"a":{}}}`,
+	}
+	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if !reflect.DeepEqual(got, expected) {
+		t.Errorf("nested nil encodes as %q, expected %q", got, expected)
 	}
 }

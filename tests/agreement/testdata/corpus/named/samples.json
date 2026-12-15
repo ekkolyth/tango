@@ -8,5 +8,11 @@
   {"name": "Stamp valid", "type": "Stamp", "accept": true, "json": "2024-01-15T10:30:00Z"},
   {"name": "Stamp invalid", "type": "Stamp", "accept": false, "json": "yesterday"},
   {"name": "Holder valid", "type": "Holder", "accept": true, "json": {"id": "123e4567-e89b-12d3-a456-426614174000", "scores": {}}},
-  {"name": "Holder missing id", "type": "Holder", "accept": false, "json": {"scores": {}}}
+  {"name": "Holder missing id", "type": "Holder", "accept": false, "json": {"scores": {}}},
+  {"name": "Matrix rows", "type": "Matrix", "accept": true, "json": [["a"], []]},
+  {"name": "Matrix null row", "type": "Matrix", "accept": false, "json": [null]},
+  {"name": "Groups empty list", "type": "Groups", "accept": true, "json": {"a": []}},
+  {"name": "Groups null list", "type": "Groups", "accept": false, "json": {"a": null}},
+  {"name": "Grid nested", "type": "Grid", "accept": true, "json": {"rows": [[1], []], "byName": {"a": {}}}},
+  {"name": "Grid null row", "type": "Grid", "accept": false, "json": {"rows": [null], "byName": {}}}
 ]

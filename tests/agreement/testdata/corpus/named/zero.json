@@ -1,3 +1,4 @@
 [
-  {"type": "Holder", "encoded": {"id": "", "scores": {}}}
+  {"type": "Holder", "encoded": {"id": "", "scores": {}}},
+  {"type": "Grid", "encoded": {"rows": [], "byName": {}}}
 ]

@@ -292,6 +292,14 @@ func (e *emitter) definedJSON(decl model.Decl) error {
 	case model.Map:
 		e.body.WriteString("if v == nil {\nreturn []byte(\"{}\"), nil\n}\n")
 	}
+	if isCollection(decl.Type) {
+		encoder, err := e.collectionEncoder(decl.Type)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(&e.body, "return %s(%s(v))\n}\n\n", encoder, underlying)
+		return nil
+	}
 	fmt.Fprintf(&e.body, "return json.Marshal(%s(v))\n}\n\n", underlying)
 	return nil
 }
@@ -511,12 +519,29 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	access := "v." + naming.GoField(field.Name)
 	switch wrap := e.fieldWrap(field); {
 	case wrap == wrapNullable:
-		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\nwrite(%s, %s)\n}\n", access, name, access)
+		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\n", access)
+		if hasNestedCollection(field.Type) {
+			fmt.Fprintf(&e.body, "if inner, present := %s.Get(); present {\n", access)
+			if err := e.writeValue(field, name, "inner"); err != nil {
+				return err
+			}
+			fmt.Fprintf(&e.body, "} else {\nwrite(%s, nil)\n}\n}\n", name)
+			return nil
+		}
+		fmt.Fprintf(&e.body, "write(%s, %s)\n}\n", name, access)
 	case !field.Required:
-		fmt.Fprintf(&e.body, "if %s != nil {\nwrite(%s, %s)\n}\n", access, name, access)
+		fmt.Fprintf(&e.body, "if %s != nil {\n", access)
+		if err := e.writeValue(field, name, access); err != nil {
+			return err
+		}
+		e.body.WriteString("}\n")
 	case field.Nullable && wrap == wrapNone:
 		// a named array or map would otherwise encode its nil as empty
-		fmt.Fprintf(&e.body, "if %s == nil {\nwrite(%s, nil)\n} else {\nwrite(%s, %s)\n}\n", access, name, name, access)
+		fmt.Fprintf(&e.body, "if %s == nil {\nwrite(%s, nil)\n} else {\n", access, name)
+		if err := e.writeValue(field, name, access); err != nil {
+			return err
+		}
+		e.body.WriteString("}\n")
 	case field.Nullable:
 		fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
 	default:
@@ -530,6 +555,9 @@ func (e *emitter) fieldEncode(field model.Field) error {
 func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	switch field.Type.(type) {
 	case model.Array, model.Map:
+		if hasNestedCollection(field.Type) {
+			return e.writeValue(field, name, access)
+		}
 		goType, err := e.typeExpr(field.Type)
 		if err != nil {
 			return err
@@ -539,4 +567,73 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	}
 	fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
 	return nil
+}
+
+// writeValue writes a present value. One holding an array or map inside an
+// array or map is encoded element by element so no nested nil becomes null.
+func (e *emitter) writeValue(field model.Field, name, access string) error {
+	if !hasNestedCollection(field.Type) {
+		fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
+		return nil
+	}
+	encoder, err := e.collectionEncoder(field.Type)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(&e.body, "if encoded, err := %s(%s); err != nil {\nif failure == nil {\nfailure = tangoAt(%s, err)\n}\n} else {\nwrite(%s, json.RawMessage(encoded))\n}\n",
+		encoder, access, name, name)
+	return nil
+}
+
+func isCollection(t model.Type) bool {
+	switch t.(type) {
+	case model.Array, model.Map:
+		return true
+	}
+	return false
+}
+
+// hasNestedCollection reports whether t is an inline array or map whose
+// elements are themselves inline arrays or maps. A Ref element encodes through
+// its own MarshalJSON.
+func hasNestedCollection(t model.Type) bool {
+	switch typed := t.(type) {
+	case model.Array:
+		return isCollection(typed.Elem)
+	case model.Map:
+		return isCollection(typed.Value)
+	}
+	return false
+}
+
+// collectionEncoder returns a function literal that marshals an inline array
+// or map, writing a nil one at any depth as [] or {}.
+func (e *emitter) collectionEncoder(t model.Type) (string, error) {
+	goType, err := e.typeExpr(t)
+	if err != nil {
+		return "", err
+	}
+	e.use("encoding/json")
+	empty, parts, element := `"[]"`, "[]json.RawMessage", ""
+	var elem model.Type
+	switch typed := t.(type) {
+	case model.Array:
+		elem = typed.Elem
+		element = "make(" + parts + ", len(value))"
+	case model.Map:
+		empty, parts, elem = `"{}"`, "map[string]json.RawMessage", typed.Value
+		element = "make(" + parts + ", len(value))"
+	default:
+		return "", fmt.Errorf("goemit: %T is not an array or map", t)
+	}
+	head := fmt.Sprintf("func(value %s) ([]byte, error) {\nif value == nil {\nreturn []byte(%s), nil\n}\n", goType, empty)
+	if !isCollection(elem) {
+		return head + "return json.Marshal(value)\n}", nil
+	}
+	inner, err := e.collectionEncoder(elem)
+	if err != nil {
+		return "", err
+	}
+	return head + fmt.Sprintf("parts := %s\nfor key, item := range value {\nencoded, err := %s(item)\nif err != nil {\nreturn nil, err\n}\nparts[key] = encoded\n}\nreturn json.Marshal(parts)\n}",
+		element, inner), nil
 }
