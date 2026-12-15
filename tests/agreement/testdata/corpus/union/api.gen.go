@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+
+	"github.com/ekkolyth/tango"
 )
 
 type Circle struct {
@@ -81,6 +83,18 @@ func (v Circle) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v Circle) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Circle) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 type Square struct {
 	Side float64 `json:"side"`
 }
@@ -149,6 +163,18 @@ func (v Square) MarshalJSON() ([]byte, error) {
 	}
 	buffer.WriteByte('}')
 	return buffer.Bytes(), nil
+}
+
+func (v Square) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Square) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Shape interface{ isShape() }
@@ -301,6 +327,57 @@ func (v Drawing) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v Drawing) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "shapes")
+		if v.Shapes != nil {
+			for index0, item0 := range v.Shapes {
+				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
+				switch variant1 := item0.(type) {
+				case Circle:
+					variant1.tangoValidate(elementPath0, issues)
+				case *Circle:
+					if variant1 != nil {
+						variant1.tangoValidate(elementPath0, issues)
+					}
+				case Square:
+					variant1.tangoValidate(elementPath0, issues)
+				case *Square:
+					if variant1 != nil {
+						variant1.tangoValidate(elementPath0, issues)
+					}
+				}
+			}
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "main")
+		switch variant0 := v.Main.(type) {
+		case Circle:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Circle:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		case Square:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Square:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		}
+	}
+}
+
+func (v Drawing) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 type Frame struct {
 	Shape    Shape `json:"shape"`
 	Backdrop Shape `json:"backdrop"`
@@ -388,6 +465,52 @@ func (v Frame) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v Frame) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "shape")
+		switch variant0 := v.Shape.(type) {
+		case Circle:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Circle:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		case Square:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Square:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "backdrop")
+		switch variant0 := v.Backdrop.(type) {
+		case Circle:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Circle:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		case Square:
+			variant0.tangoValidate(fieldPath, issues)
+		case *Square:
+			if variant0 != nil {
+				variant0.tangoValidate(fieldPath, issues)
+			}
+		}
+	}
+}
+
+func (v Frame) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -473,4 +596,11 @@ func tangoAt(path string, err error) error {
 		return &tangoPathError{path: path + separator + inner.path, message: inner.message}
 	}
 	return &tangoPathError{path: path, message: err.Error()}
+}
+
+func tangoJoin(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
 }

@@ -228,6 +228,11 @@ func runnerSource(out caseOutput) []byte {
 		var value api.%s
 		value, err = api.%s(raw)
 		if err == nil {
+			if validator, ok := any(value).(interface{ Validate() error }); ok {
+				err = validator.Validate()
+			}
+		}
+		if err == nil {
 			encoded, err = json.Marshal(value)
 		}
 `, decl.Name, decl.Name, naming.GoUnionDecoder(decl.Name))

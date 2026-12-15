@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"time"
+
+	"github.com/ekkolyth/tango"
 )
 
 type UserID string
@@ -32,6 +34,22 @@ func (v *UserID) UnmarshalJSON(data []byte) error {
 
 func (v UserID) MarshalJSON() ([]byte, error) {
 	return json.Marshal(string(v))
+}
+
+func (v UserID) tangoValidate(path string, issues *[]tango.Issue) {
+	value := string(v)
+	if !tangoIsUUID(value) {
+		*issues = append(*issues, tango.Issue{Path: path, Message: "must be a UUID"})
+	}
+}
+
+func (v UserID) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Tags []string
@@ -72,6 +90,18 @@ func (v Tags) MarshalJSON() ([]byte, error) {
 		}
 		return json.Marshal(value)
 	}([]string(v))
+}
+
+func (v Tags) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Tags) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Scores map[string]float64
@@ -117,6 +147,18 @@ func (v Scores) MarshalJSON() ([]byte, error) {
 	}(map[string]float64(v))
 }
 
+func (v Scores) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Scores) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 type Stamp time.Time
 
 func (v *Stamp) UnmarshalJSON(data []byte) error {
@@ -134,6 +176,18 @@ func (v *Stamp) UnmarshalJSON(data []byte) error {
 
 func (v Stamp) MarshalJSON() ([]byte, error) {
 	return json.Marshal(time.Time(v))
+}
+
+func (v Stamp) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Stamp) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Holder struct {
@@ -221,6 +275,30 @@ func (v Holder) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v Holder) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "id")
+		v.ID.tangoValidate(fieldPath, issues)
+	}
+	{
+		fieldPath := tangoJoin(path, "scores")
+		v.Scores.tangoValidate(fieldPath, issues)
+	}
+	{
+		fieldPath := tangoJoin(path, "tags")
+		v.Tags.tangoValidate(fieldPath, issues)
+	}
+}
+
+func (v Holder) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 type Matrix [][]string
 
 func (v *Matrix) UnmarshalJSON(data []byte) error {
@@ -285,6 +363,18 @@ func (v Matrix) MarshalJSON() ([]byte, error) {
 		}
 		return json.Marshal(parts)
 	}([][]string(v))
+}
+
+func (v Matrix) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Matrix) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Groups map[string][]string
@@ -354,6 +444,18 @@ func (v Groups) MarshalJSON() ([]byte, error) {
 		}
 		return json.Marshal(parts)
 	}(map[string][]string(v))
+}
+
+func (v Groups) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Groups) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Grid struct {
@@ -540,6 +642,18 @@ func (v Grid) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v Grid) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Grid) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -674,4 +788,17 @@ func tangoAt(path string, err error) error {
 		return &tangoPathError{path: path + separator + inner.path, message: inner.message}
 	}
 	return &tangoPathError{path: path, message: err.Error()}
+}
+
+func tangoJoin(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
+}
+
+var tangoUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func tangoIsUUID(text string) bool {
+	return tangoUUIDPattern.MatchString(text)
 }

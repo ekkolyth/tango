@@ -22,6 +22,7 @@ type emitter struct {
 	usesTango bool
 	std       map[string]bool
 	helpers   map[string]bool
+	patterns  []string
 }
 
 // Emit returns gofmt-formatted Go source for package pkg.
@@ -38,6 +39,7 @@ func Emit(spec *model.Spec, pkg string) ([]byte, error) {
 	fmt.Fprintf(&source, "package %s\n\n", pkg)
 	source.WriteString(e.imports())
 	source.Write(e.body.Bytes())
+	source.WriteString(e.patternSource())
 	source.WriteString(e.helperSource())
 	return format.Source(source.Bytes())
 }
@@ -81,7 +83,10 @@ func (e *emitter) declaration(decl model.Decl) error {
 		e.comment(decl.Doc)
 		fmt.Fprintf(&e.body, "type %s %s\n\n", decl.Name, underlying)
 	}
-	return e.jsonMethods(decl)
+	if err := e.jsonMethods(decl); err != nil {
+		return err
+	}
+	return e.validateMethods(decl)
 }
 
 func (e *emitter) object(decl model.Decl, object model.Object) error {

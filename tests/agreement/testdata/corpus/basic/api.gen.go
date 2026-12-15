@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"time"
+	"unicode/utf16"
 
 	"github.com/ekkolyth/tango"
 )
@@ -35,6 +36,23 @@ func (v *Role) UnmarshalJSON(data []byte) error {
 
 func (v Role) MarshalJSON() ([]byte, error) {
 	return json.Marshal(string(v))
+}
+
+func (v Role) tangoValidate(path string, issues *[]tango.Issue) {
+	switch string(v) {
+	case "admin", "member":
+	default:
+		*issues = append(*issues, tango.Issue{Path: path, Message: "must be one of \"admin\", \"member\""})
+	}
+}
+
+func (v Role) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 type Address struct {
@@ -95,6 +113,18 @@ func (v Address) MarshalJSON() ([]byte, error) {
 	}
 	buffer.WriteByte('}')
 	return buffer.Bytes(), nil
+}
+
+func (v Address) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Address) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
 }
 
 // A person with an account.
@@ -375,6 +405,41 @@ func (v User) MarshalJSON() ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
+func (v User) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "id")
+		if v.ID < -9007199254740991 || v.ID > 9007199254740991 {
+			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be between -9007199254740991 and 9007199254740991"})
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "email")
+		if tangoUTF16Length(v.Email) > 255 {
+			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at most 255 characters long"})
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "role")
+		v.Role.tangoValidate(fieldPath, issues)
+	}
+	{
+		fieldPath := tangoJoin(path, "address")
+		if v.Address != nil {
+			fieldValue := *v.Address
+			fieldValue.tangoValidate(fieldPath, issues)
+		}
+	}
+}
+
+func (v User) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -497,4 +562,16 @@ func tangoAt(path string, err error) error {
 		return &tangoPathError{path: path + separator + inner.path, message: inner.message}
 	}
 	return &tangoPathError{path: path, message: err.Error()}
+}
+
+func tangoJoin(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
+}
+
+// string length as JavaScript counts it, in UTF-16 code units
+func tangoUTF16Length(text string) int {
+	return len(utf16.Encode([]rune(text)))
 }

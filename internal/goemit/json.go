@@ -212,6 +212,32 @@ func tangoAt(path string, err error) error {
 	return &tangoPathError{path: path, message: err.Error()}
 }`,
 	},
+	{
+		name: "tangoJoin",
+		source: `func tangoJoin(path, name string) string {
+	if path == "" {
+		return name
+	}
+	return path + "." + name
+}`,
+	},
+	{
+		name:    "tangoUTF16Length",
+		imports: []string{"unicode/utf16"},
+		source: `// string length as JavaScript counts it, in UTF-16 code units
+func tangoUTF16Length(text string) int {
+	return len(utf16.Encode([]rune(text)))
+}`,
+	},
+	{
+		name:    "tangoIsUUID",
+		imports: []string{"regexp"},
+		source: strings.ReplaceAll(`var tangoUUIDPattern = regexp.MustCompile(`+"`{{pattern}}`"+`)
+
+func tangoIsUUID(text string) bool {
+	return tangoUUIDPattern.MatchString(text)
+}`, "{{pattern}}", wire.UUIDPattern),
+	},
 }
 
 // useHelper marks a helper, and the helpers it calls, for the generated file.

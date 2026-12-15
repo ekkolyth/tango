@@ -38,5 +38,11 @@
   {"name": "scores int32 overflow", "type": "User", "accept": false, "json": {"id": 1, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": [], "scores": {"a": 2147483648}}},
   {"name": "address empty", "type": "User", "accept": false, "json": {"id": 1, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": [], "address": {}}},
   {"name": "top-level array", "type": "User", "accept": false, "json": []},
-  {"name": "top-level null", "type": "User", "accept": false, "json": null}
+  {"name": "top-level null", "type": "User", "accept": false, "json": null},
+  {"name": "id at safe maximum", "type": "User", "accept": true, "json": {"id": 9007199254740991, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
+  {"name": "id above safe maximum", "type": "User", "accept": false, "json": {"id": 9007199254740992, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
+  {"name": "id below safe minimum", "type": "User", "accept": false, "json": {"id": -9007199254740992, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
+  {"name": "role not in enum", "type": "User", "accept": false, "json": {"id": 1, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "owner", "tags": []}},
+  {"name": "email at max length", "type": "User", "accept": true, "json": {"id": 1, "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
+  {"name": "email over max length", "type": "User", "accept": false, "json": {"id": 1, "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}}
 ]

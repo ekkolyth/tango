@@ -1,5 +1,5 @@
 [
-  {"name": "UserID string", "type": "UserID", "accept": true, "json": "x"},
+  {"name": "UserID not a uuid", "type": "UserID", "accept": false, "json": "x"},
   {"name": "UserID number", "type": "UserID", "accept": false, "json": 5},
   {"name": "Tags array", "type": "Tags", "accept": true, "json": ["a"]},
   {"name": "Tags string", "type": "Tags", "accept": false, "json": "a"},
