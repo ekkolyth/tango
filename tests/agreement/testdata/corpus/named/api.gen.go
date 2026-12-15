@@ -3,19 +3,308 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
 	"time"
 )
 
 type UserID string
 
+func (v *UserID) UnmarshalJSON(data []byte) error {
+	var value string
+	{
+		decoded0, err := tangoString(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		value = decoded0
+	}
+	*v = UserID(value)
+	return nil
+}
+
+func (v UserID) MarshalJSON() ([]byte, error) {
+	return json.Marshal(string(v))
+}
+
 type Tags []string
+
+func (v *Tags) UnmarshalJSON(data []byte) error {
+	var value []string
+	{
+		items0, err := tangoArray(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		elements0 := make([]string, len(items0))
+		for index0, item0 := range items0 {
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%d]", "", index0), errors.New("must not be null"))
+			}
+			{
+				decoded1, err := tangoString(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%d]", "", index0), err)
+				}
+				elements0[index0] = decoded1
+			}
+		}
+		value = elements0
+	}
+	*v = Tags(value)
+	return nil
+}
+
+func (v Tags) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]string(v))
+}
 
 type Scores map[string]float64
 
+func (v *Scores) UnmarshalJSON(data []byte) error {
+	var value map[string]float64
+	{
+		entries0, err := tangoObject(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		values0 := make(map[string]float64, len(entries0))
+		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+			item0 := entries0[key0]
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
+			}
+			var value0 float64
+			{
+				decoded1, err := tangoFloat64(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%q]", "", key0), err)
+				}
+				value0 = decoded1
+			}
+			values0[key0] = value0
+		}
+		value = values0
+	}
+	*v = Scores(value)
+	return nil
+}
+
+func (v Scores) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(map[string]float64(v))
+}
+
 type Stamp time.Time
+
+func (v *Stamp) UnmarshalJSON(data []byte) error {
+	var value time.Time
+	{
+		decoded0, err := tangoDateTime(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		value = decoded0
+	}
+	*v = Stamp(value)
+	return nil
+}
+
+func (v Stamp) MarshalJSON() ([]byte, error) {
+	return json.Marshal(time.Time(v))
+}
 
 type Holder struct {
 	ID     UserID `json:"id"`
 	Scores Scores `json:"scores"`
 	Tags   Tags   `json:"tags,omitzero"`
+}
+
+func (v *Holder) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Holder
+	{
+		raw, present := fields["id"]
+		if !present {
+			return tangoAt("id", errors.New("missing required property \"id\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("id", errors.New("property \"id\" must not be null"))
+		}
+		if err := result.ID.UnmarshalJSON(raw); err != nil {
+			return tangoAt("id", err)
+		}
+	}
+	{
+		raw, present := fields["scores"]
+		if !present {
+			return tangoAt("scores", errors.New("missing required property \"scores\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("scores", errors.New("property \"scores\" must not be null"))
+		}
+		if err := result.Scores.UnmarshalJSON(raw); err != nil {
+			return tangoAt("scores", err)
+		}
+	}
+	{
+		raw, present := fields["tags"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("tags", errors.New("property \"tags\" must not be null"))
+			}
+			if err := result.Tags.UnmarshalJSON(raw); err != nil {
+				return tangoAt("tags", err)
+			}
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Holder) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	write("id", v.ID)
+	write("scores", v.Scores)
+	if v.Tags != nil {
+		write("tags", v.Tags)
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
+func tangoObject(data []byte) (map[string]json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, errors.New("expected an object")
+	}
+	// unmarshalling into a map keeps the last of a repeated key
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &fields); err != nil {
+		return nil, err
+	}
+	return fields, nil
+}
+
+func tangoArray(data []byte) ([]json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 || trimmed[0] != '[' {
+		return nil, errors.New("expected an array")
+	}
+	var items []json.RawMessage
+	if err := json.Unmarshal(trimmed, &items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func tangoIsNull(raw json.RawMessage) bool {
+	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
+
+func tangoString(raw json.RawMessage) (string, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '"' {
+		return "", errors.New("expected a string")
+	}
+	var text string
+	if err := json.Unmarshal(trimmed, &text); err != nil {
+		return "", err
+	}
+	return text, nil
+}
+
+func tangoFloat64(raw json.RawMessage) (float64, error) {
+	text := string(bytes.TrimSpace(raw))
+	if text == "" || (text[0] != '-' && (text[0] < '0' || text[0] > '9')) {
+		return 0, errors.New("expected a number")
+	}
+	number, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		return 0, fmt.Errorf("number %s is out of range", text)
+	}
+	return number, nil
+}
+
+var tangoDateTimePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$`)
+
+func tangoDateTime(raw json.RawMessage) (time.Time, error) {
+	text, err := tangoString(raw)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if !tangoDateTimePattern.MatchString(text) {
+		return time.Time{}, fmt.Errorf("date-time %q must look like 2024-01-15T10:30:00Z", text)
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, text)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("date-time %q is not a real instant", text)
+	}
+	// other runtimes cannot hold a year outside 0000 to 9999
+	if year := parsed.UTC().Year(); year < 0 || year > 9999 {
+		return time.Time{}, fmt.Errorf("date-time %q is outside the years 0000 to 9999", text)
+	}
+	return parsed, nil
+}
+
+// tangoPathError carries the property path that led to a decode error
+type tangoPathError struct {
+	path    string
+	message string
+}
+
+func (e *tangoPathError) Error() string {
+	return e.path + ": " + e.message
+}
+
+func tangoAt(path string, err error) error {
+	if path == "" {
+		return err
+	}
+	var inner *tangoPathError
+	if errors.As(err, &inner) {
+		separator := "."
+		if inner.path[0] == '[' {
+			separator = ""
+		}
+		return &tangoPathError{path: path + separator + inner.path, message: inner.message}
+	}
+	return &tangoPathError{path: path, message: err.Error()}
 }

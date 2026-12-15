@@ -1,11 +1,15 @@
 package agreement
 
 import (
+	"bytes"
+	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ekkolyth/tango/internal/checker"
@@ -101,4 +105,204 @@ func goCommand(dir string, args ...string) *exec.Cmd {
 	command.Dir = dir
 	command.Env = append(os.Environ(), "GOFLAGS=-mod=mod")
 	return command
+}
+
+type sample struct {
+	Name   string          `json:"name"`
+	Type   string          `json:"type"`
+	Accept bool            `json:"accept"`
+	JSON   json.RawMessage `json:"json"`
+}
+
+type result struct {
+	Accept  bool            `json:"accept"`
+	Error   string          `json:"error,omitempty"`
+	Encoded json.RawMessage `json:"encoded,omitempty"`
+}
+
+type zeroCase struct {
+	Type    string          `json:"type"`
+	Encoded json.RawMessage `json:"encoded"`
+}
+
+func loadJSON(t *testing.T, name, file string, into any) bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(corpusDir, name, file))
+	if os.IsNotExist(err) {
+		return false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, into); err != nil {
+		t.Fatalf("%s/%s: %v", name, file, err)
+	}
+	return true
+}
+
+// loadSamples returns nil when the case has no samples.json.
+func loadSamples(t *testing.T, name string) []sample {
+	t.Helper()
+	var samples []sample
+	loadJSON(t, name, "samples.json", &samples)
+	return samples
+}
+
+// loadZeroCases returns nil when the case has no zero.json.
+func loadZeroCases(t *testing.T, name string) []zeroCase {
+	t.Helper()
+	var cases []zeroCase
+	loadJSON(t, name, "zero.json", &cases)
+	return cases
+}
+
+const runnerHeader = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"agreementcase/api"
+)
+
+type sample struct {
+	Type string          ` + "`json:\"type\"`" + `
+	JSON json.RawMessage ` + "`json:\"json\"`" + `
+}
+
+type result struct {
+	Accept  bool            ` + "`json:\"accept\"`" + `
+	Error   string          ` + "`json:\"error,omitempty\"`" + `
+	Encoded json.RawMessage ` + "`json:\"encoded,omitempty\"`" + `
+}
+
+func main() {
+	if len(os.Args) == 3 && os.Args[1] == "-zero" {
+		encoded, err := zero(os.Args[2])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(string(encoded))
+		return
+	}
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	var samples []sample
+	if err := json.Unmarshal(data, &samples); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	results := make([]result, 0, len(samples))
+	for _, item := range samples {
+		encoded, err := decode(item.Type, item.JSON)
+		if err != nil {
+			results = append(results, result{Error: err.Error()})
+			continue
+		}
+		results = append(results, result{Accept: true, Encoded: encoded})
+	}
+	output, err := json.Marshal(results)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println(string(output))
+}
+
+func decode(typeName string, raw json.RawMessage) (encoded []byte, err error) {
+	switch typeName {
+`
+
+// runnerSource is the main.go that decodes samples with the generated types.
+func runnerSource(out caseOutput) []byte {
+	var decodeCases, zeroCases strings.Builder
+	for _, decl := range out.Spec.Decls {
+		fmt.Fprintf(&decodeCases, `	case %q:
+		var value api.%s
+		err = json.Unmarshal(raw, &value)
+		if err == nil {
+			if validator, ok := any(value).(interface{ Validate() error }); ok {
+				err = validator.Validate()
+			}
+		}
+		if err == nil {
+			encoded, err = json.Marshal(value)
+		}
+`, decl.Name, decl.Name)
+		fmt.Fprintf(&zeroCases, `	case %q:
+		var value api.%s
+		return json.Marshal(value)
+`, decl.Name, decl.Name)
+	}
+	var source bytes.Buffer
+	source.WriteString(runnerHeader)
+	source.WriteString(decodeCases.String())
+	source.WriteString(`	default:
+		err = fmt.Errorf("unknown type %q", typeName)
+	}
+	return encoded, err
+}
+
+func zero(typeName string) ([]byte, error) {
+	switch typeName {
+`)
+	source.WriteString(zeroCases.String())
+	source.WriteString(`	}
+	return nil, fmt.Errorf("unknown type %q", typeName)
+}
+`)
+	return source.Bytes()
+}
+
+func runnerModule(t *testing.T, out caseOutput) string {
+	t.Helper()
+	dir := goModuleFor(t, out)
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), runnerSource(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func runGo(t *testing.T, out caseOutput, samples []sample) []result {
+	t.Helper()
+	dir := runnerModule(t, out)
+	data, err := json.Marshal(samples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	samplesPath := filepath.Join(dir, "samples.json")
+	if err := os.WriteFile(samplesPath, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".", samplesPath)
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
+	}
+	var results []result
+	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil {
+		t.Fatalf("runner output is not results: %v\n%s", err, stdout.String())
+	}
+	if len(results) != len(samples) {
+		t.Fatalf("runner returned %d results for %d samples", len(results), len(samples))
+	}
+	return results
+}
+
+func runGoZero(t *testing.T, out caseOutput, typeName string) json.RawMessage {
+	t.Helper()
+	dir := runnerModule(t, out)
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".", "-zero", typeName)
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run -zero %s failed: %v\n%s", typeName, err, stderr.String())
+	}
+	return bytes.TrimSpace(stdout.Bytes())
 }

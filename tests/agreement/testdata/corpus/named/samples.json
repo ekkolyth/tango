@@ -1,0 +1,12 @@
+[
+  {"name": "UserID string", "type": "UserID", "accept": true, "json": "x"},
+  {"name": "UserID number", "type": "UserID", "accept": false, "json": 5},
+  {"name": "Tags array", "type": "Tags", "accept": true, "json": ["a"]},
+  {"name": "Tags string", "type": "Tags", "accept": false, "json": "a"},
+  {"name": "Scores fractional", "type": "Scores", "accept": true, "json": {"a": 1.5}},
+  {"name": "Scores string value", "type": "Scores", "accept": false, "json": {"a": "x"}},
+  {"name": "Stamp valid", "type": "Stamp", "accept": true, "json": "2024-01-15T10:30:00Z"},
+  {"name": "Stamp invalid", "type": "Stamp", "accept": false, "json": "yesterday"},
+  {"name": "Holder valid", "type": "Holder", "accept": true, "json": {"id": "123e4567-e89b-12d3-a456-426614174000", "scores": {}}},
+  {"name": "Holder missing id", "type": "Holder", "accept": false, "json": {"scores": {}}}
+]

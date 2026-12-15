@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"go/format"
+	"maps"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/ekkolyth/tango/internal/model"
@@ -18,6 +21,8 @@ type emitter struct {
 	body      bytes.Buffer
 	usesTime  bool
 	usesTango bool
+	std       map[string]bool
+	helpers   map[string]bool
 }
 
 // Emit returns gofmt-formatted Go source for package pkg.
@@ -39,6 +44,7 @@ func Emit(spec *model.Spec, pkg string) ([]byte, error) {
 	fmt.Fprintf(&source, "package %s\n\n", pkg)
 	source.WriteString(e.imports())
 	source.Write(e.body.Bytes())
+	source.WriteString(e.helperSource())
 	return format.Source(source.Bytes())
 }
 
@@ -61,34 +67,43 @@ func hasUnionOrLiteral(t model.Type) bool {
 }
 
 func (e *emitter) imports() string {
-	var paths []string
-	if e.usesTango {
-		paths = append(paths, `"github.com/ekkolyth/tango"`)
-	}
 	if e.usesTime {
-		paths = append(paths, `"time"`)
+		e.use("time")
 	}
-	if len(paths) == 0 {
+	paths := slices.Sorted(maps.Keys(e.std))
+	for index, path := range paths {
+		paths[index] = strconv.Quote(path)
+	}
+	var groups []string
+	if len(paths) > 0 {
+		groups = append(groups, strings.Join(paths, "\n\t"))
+	}
+	if e.usesTango {
+		groups = append(groups, `"github.com/ekkolyth/tango"`)
+	}
+	if len(groups) == 0 {
 		return ""
 	}
-	return "import (\n\t" + strings.Join(paths, "\n\t") + "\n)\n\n"
+	return "import (\n\t" + strings.Join(groups, "\n\n\t") + "\n)\n\n"
 }
 
 func (e *emitter) declaration(decl model.Decl) error {
 	switch typed := decl.Type.(type) {
 	case model.Object:
-		return e.object(decl, typed)
+		if err := e.object(decl, typed); err != nil {
+			return err
+		}
 	case model.Enum:
 		e.enum(decl, typed)
-		return nil
+	default:
+		underlying, err := e.typeExpr(decl.Type)
+		if err != nil {
+			return err
+		}
+		e.comment(decl.Doc)
+		fmt.Fprintf(&e.body, "type %s %s\n\n", decl.Name, underlying)
 	}
-	underlying, err := e.typeExpr(decl.Type)
-	if err != nil {
-		return err
-	}
-	e.comment(decl.Doc)
-	fmt.Fprintf(&e.body, "type %s %s\n\n", decl.Name, underlying)
-	return nil
+	return e.jsonMethods(decl)
 }
 
 func (e *emitter) object(decl model.Decl, object model.Object) error {

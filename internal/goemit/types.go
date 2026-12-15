@@ -68,6 +68,29 @@ func (e *emitter) primitiveExpr(kind model.PrimitiveKind) string {
 	return "string"
 }
 
+// fieldWrap says how a field's Go type holds optional and nullable.
+type fieldWrap int
+
+const (
+	// wrapNone is the bare type, or a nil-able type that is its own absent value
+	wrapNone fieldWrap = iota
+	wrapPointer
+	wrapNullable
+)
+
+func (e *emitter) fieldWrap(field model.Field) fieldWrap {
+	switch {
+	case field.Required && !field.Nullable:
+		return wrapNone
+	case field.Required, !field.Nullable:
+		if nilable(e.spec, field.Type) {
+			return wrapNone
+		}
+		return wrapPointer
+	}
+	return wrapNullable
+}
+
 // fieldType returns the Go type and json tag options for a field, following
 // the wrapping table: optional and nullable decide pointer, Nullable, omitzero.
 func (e *emitter) fieldType(field model.Field) (goType, options string, err error) {
@@ -75,21 +98,15 @@ func (e *emitter) fieldType(field model.Field) (goType, options string, err erro
 	if err != nil {
 		return "", "", err
 	}
-	switch {
-	case field.Required && !field.Nullable:
-		return base, "", nil
-	case field.Required:
-		return e.pointerUnlessNilable(base, field.Type), "", nil
-	case !field.Nullable:
-		return e.pointerUnlessNilable(base, field.Type), ",omitzero", nil
+	if !field.Required {
+		options = ",omitzero"
 	}
-	e.usesTango = true
-	return "tango.Nullable[" + base + "]", ",omitzero", nil
-}
-
-func (e *emitter) pointerUnlessNilable(base string, t model.Type) string {
-	if nilable(e.spec, t) {
-		return base
+	switch e.fieldWrap(field) {
+	case wrapPointer:
+		return "*" + base, options, nil
+	case wrapNullable:
+		e.usesTango = true
+		return "tango.Nullable[" + base + "]", options, nil
 	}
-	return "*" + base
+	return base, options, nil
 }
