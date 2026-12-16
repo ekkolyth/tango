@@ -222,14 +222,6 @@ func tangoAt(path string, err error) error {
 }`,
 	},
 	{
-		name:    "tangoUTF16Length",
-		imports: []string{"unicode/utf16"},
-		source: `// string length as JavaScript counts it, in UTF-16 code units
-func tangoUTF16Length(text string) int {
-	return len(utf16.Encode([]rune(text)))
-}`,
-	},
-	{
 		name:    "tangoIsUUID",
 		imports: []string{"regexp"},
 		source: strings.ReplaceAll(`var tangoUUIDPattern = regexp.MustCompile(`+"`{{pattern}}`"+`)

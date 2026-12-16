@@ -3,7 +3,7 @@ import * as z from "zod"
 
 export const rulesSchema = z.object({
   code: z.string().regex(/^[A-Z]{3}-\d{4}$/su),
-  slug: z.string().refine((s) => s.length >= 3).refine((s) => s.length <= 8),
+  slug: z.string().min(3).max(8),
   fragment: z.string().regex(/\d{2}/su),
   qty: z.int32().gte(1).lte(10),
   ratio: z.float64().gt(0).lt(1),

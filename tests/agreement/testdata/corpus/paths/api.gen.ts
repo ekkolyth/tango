@@ -2,7 +2,7 @@
 import * as z from "zod"
 
 export const itemSchema = z.object({
-  code: z.string().refine((s) => s.length >= 2),
+  code: z.string().min(2),
 })
 export type Item = z.output<typeof itemSchema>
 
@@ -29,7 +29,7 @@ export type Tags = z.output<typeof tagsSchema>
 
 export const pathsSchema = z.object({
   byName: z.record(z.string(), itemSchema),
-  nick: z.string().refine((s) => s.length >= 2).nullish(),
+  nick: z.string().min(2).nullish(),
   grid: z.array(z.array(z.string()).min(1)),
   roles: z.array(roleSchema),
   shapes: z.array(shapeSchema),

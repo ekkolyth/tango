@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/ekkolyth/tango"
 )
@@ -414,7 +414,7 @@ func (v User) tangoValidate(path string, issues *[]tango.Issue) {
 	}
 	{
 		fieldPath := tangoJoin(path, "email")
-		if tangoUTF16Length(v.Email) > 255 {
+		if utf8.RuneCountInString(v.Email) > 255 {
 			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at most 255 characters long"})
 		}
 	}
@@ -569,9 +569,4 @@ func tangoJoin(path, name string) string {
 		return name
 	}
 	return path + "." + name
-}
-
-// string length as JavaScript counts it, in UTF-16 code units
-func tangoUTF16Length(text string) int {
-	return len(utf16.Encode([]rune(text)))
 }

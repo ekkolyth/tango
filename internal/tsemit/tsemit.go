@@ -219,12 +219,11 @@ func primitiveExpr(primitive model.Primitive) (string, error) {
 	switch primitive.Kind {
 	case model.String:
 		out = "z.string()"
-		// zod's min and max count code points; the wire rule counts UTF-16 units
 		if primitive.MinLength != nil {
-			out += fmt.Sprintf(".refine((s) => s.length >= %d)", *primitive.MinLength)
+			out += fmt.Sprintf(".min(%d)", *primitive.MinLength)
 		}
 		if primitive.MaxLength != nil {
-			out += fmt.Sprintf(".refine((s) => s.length <= %d)", *primitive.MaxLength)
+			out += fmt.Sprintf(".max(%d)", *primitive.MaxLength)
 		}
 		if primitive.Pattern != nil {
 			out += ".regex(/" + regexLiteralBody(*primitive.Pattern) + "/su)"

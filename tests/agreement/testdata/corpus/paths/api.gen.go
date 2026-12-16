@@ -11,7 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/ekkolyth/tango"
 )
@@ -79,7 +79,7 @@ func (v Item) MarshalJSON() ([]byte, error) {
 func (v Item) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "code")
-		if tangoUTF16Length(v.Code) < 2 {
+		if utf8.RuneCountInString(v.Code) < 2 {
 			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at least 2 characters long"})
 		}
 	}
@@ -661,7 +661,7 @@ func (v Paths) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "nick")
 		if fieldValue, present := v.Nick.Get(); present {
-			if tangoUTF16Length(fieldValue) < 2 {
+			if utf8.RuneCountInString(fieldValue) < 2 {
 				*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at least 2 characters long"})
 			}
 		}
@@ -995,9 +995,4 @@ func tangoJoin(path, name string) string {
 		return name
 	}
 	return path + "." + name
-}
-
-// string length as JavaScript counts it, in UTF-16 code units
-func tangoUTF16Length(text string) int {
-	return len(utf16.Encode([]rune(text)))
 }

@@ -209,15 +209,15 @@ func (e *emitter) validatePrimitive(out *bytes.Buffer, primitive model.Primitive
 		out.WriteString("}\n")
 	}
 	if primitive.MinLength != nil || primitive.MaxLength != nil {
-		e.useHelper("tangoUTF16Length")
+		e.use("unicode/utf8")
 	}
 	if primitive.MinLength != nil {
-		fmt.Fprintf(out, "if tangoUTF16Length(%s) < %d {\n", access, *primitive.MinLength)
+		fmt.Fprintf(out, "if utf8.RuneCountInString(%s) < %d {\n", access, *primitive.MinLength)
 		e.appendIssue(out, path, fmt.Sprintf("must be at least %d characters long", *primitive.MinLength))
 		out.WriteString("}\n")
 	}
 	if primitive.MaxLength != nil {
-		fmt.Fprintf(out, "if tangoUTF16Length(%s) > %d {\n", access, *primitive.MaxLength)
+		fmt.Fprintf(out, "if utf8.RuneCountInString(%s) > %d {\n", access, *primitive.MaxLength)
 		e.appendIssue(out, path, fmt.Sprintf("must be at most %d characters long", *primitive.MaxLength))
 		out.WriteString("}\n")
 	}

@@ -10,7 +10,7 @@ import (
 	"math"
 	"regexp"
 	"strconv"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/ekkolyth/tango"
 )
@@ -227,10 +227,10 @@ func (v Rules) tangoValidate(path string, issues *[]tango.Issue) {
 	}
 	{
 		fieldPath := tangoJoin(path, "slug")
-		if tangoUTF16Length(v.Slug) < 3 {
+		if utf8.RuneCountInString(v.Slug) < 3 {
 			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at least 3 characters long"})
 		}
-		if tangoUTF16Length(v.Slug) > 8 {
+		if utf8.RuneCountInString(v.Slug) > 8 {
 			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must be at most 8 characters long"})
 		}
 	}
@@ -424,11 +424,6 @@ func tangoJoin(path, name string) string {
 		return name
 	}
 	return path + "." + name
-}
-
-// string length as JavaScript counts it, in UTF-16 code units
-func tangoUTF16Length(text string) int {
-	return len(utf16.Encode([]rune(text)))
 }
 
 var tangoUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

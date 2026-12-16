@@ -129,16 +129,13 @@ func TestPatternLiteralEscaping(t *testing.T) {
 	}
 }
 
-func TestStringLengthCountsUTF16Units(t *testing.T) {
+func TestStringLengthUsesZodCodePointChecks(t *testing.T) {
 	source := emitString(t, readCorpus(t, "rules"))
-	for _, want := range []string{
-		"slug: z.string().refine((s) => s.length >= 3).refine((s) => s.length <= 8)",
-	} {
-		if !strings.Contains(source, want) {
-			t.Errorf("source lacks %q", want)
-		}
+	want := "slug: z.string().min(3).max(8)"
+	if !strings.Contains(source, want) {
+		t.Errorf("source lacks %q", want)
 	}
-	if strings.Contains(source, ".max(8)") || strings.Contains(source, ".min(3)") {
-		t.Error("source uses zod's code point length checks for a string")
+	if strings.Contains(source, "s.length") {
+		t.Error("source counts string length in UTF-16 units")
 	}
 }
