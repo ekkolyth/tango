@@ -20,16 +20,16 @@ func TestRoundTrip(t *testing.T) {
 			}
 			for side, results := range sides {
 				for index, got := range results {
-					want := samples[index]
-					if !want.Accept {
+					expected := samples[index]
+					if !expected.Accept {
 						continue
 					}
 					if got.Error != "" {
-						t.Errorf("%s: %s: %s", side, want.Name, got.Error)
+						t.Errorf("%s: %s: %s", side, expected.Name, got.Error)
 						continue
 					}
-					if !equivalent(out.Spec, model.Ref{Name: want.Type}, decodeUseNumber(t, want.JSON), decodeUseNumber(t, got.Encoded)) {
-						t.Errorf("%s: %s: encoded %s, sample %s", side, want.Name, got.Encoded, want.JSON)
+					if !equivalent(out.Spec, model.Ref{Name: expected.Type}, decodeUseNumber(t, expected.JSON), decodeUseNumber(t, got.Encoded)) {
+						t.Errorf("%s: %s: encoded %s, sample %s", side, expected.Name, got.Encoded, expected.JSON)
 					}
 				}
 			}

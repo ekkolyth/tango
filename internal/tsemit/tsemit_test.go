@@ -54,15 +54,15 @@ func TestEmitBasic(t *testing.T) {
 	if !strings.HasPrefix(source, header) {
 		t.Errorf("source starts %q, expected prefix %q", source[:min(len(source), 80)], header)
 	}
-	for _, want := range []string{
+	for _, expected := range []string{
 		"export const userSchema = z.object({",
 		"nickname: z.string().nullish()",
 		"createdAt: instant",
 		"export type User = z.output<typeof userSchema>",
 		"export type UserInput = z.input<typeof userSchema>",
 	} {
-		if !strings.Contains(source, want) {
-			t.Errorf("source lacks %q", want)
+		if !strings.Contains(source, expected) {
+			t.Errorf("source lacks %q", expected)
 		}
 	}
 	for _, unwanted := range []string{"export type AddressInput", "export type RoleInput"} {
@@ -74,9 +74,9 @@ func TestEmitBasic(t *testing.T) {
 
 func TestEmitRecursive(t *testing.T) {
 	source := emitString(t, readCorpus(t, "recursive"))
-	for _, want := range []string{"get replies()", "get parent()"} {
-		if !strings.Contains(source, want) {
-			t.Errorf("source lacks %q", want)
+	for _, expected := range []string{"get replies()", "get parent()"} {
+		if !strings.Contains(source, expected) {
+			t.Errorf("source lacks %q", expected)
 		}
 	}
 	group := strings.Index(source, "export const groupSchema")
@@ -118,23 +118,23 @@ func patternSpec(pattern string) *model.Spec {
 
 func TestPatternLiteralEscaping(t *testing.T) {
 	tests := []struct {
-		name    string
-		pattern string
-		want    string
+		name     string
+		pattern  string
+		expected string
 	}{
-		{name: "bare slash", pattern: `^/a$`, want: `.regex(/^\/a$/su)`},
-		{name: "escaped slash is kept", pattern: `^\/a$`, want: `.regex(/^\/a$/su)`},
-		{name: "escaped backslash then slash", pattern: `^\\/a$`, want: `.regex(/^\\\/a$/su)`},
-		{name: "line feed", pattern: "a\nb", want: `.regex(/a\nb/su)`},
-		{name: "carriage return", pattern: "a\rb", want: `.regex(/a\rb/su)`},
-		{name: "line separator", pattern: "a\u2028b", want: `.regex(/a\u2028b/su)`},
-		{name: "paragraph separator", pattern: "a\u2029b", want: `.regex(/a\u2029b/su)`},
+		{name: "bare slash", pattern: `^/a$`, expected: `.regex(/^\/a$/su)`},
+		{name: "escaped slash is kept", pattern: `^\/a$`, expected: `.regex(/^\/a$/su)`},
+		{name: "escaped backslash then slash", pattern: `^\\/a$`, expected: `.regex(/^\\\/a$/su)`},
+		{name: "line feed", pattern: "a\nb", expected: `.regex(/a\nb/su)`},
+		{name: "carriage return", pattern: "a\rb", expected: `.regex(/a\rb/su)`},
+		{name: "line separator", pattern: "a\u2028b", expected: `.regex(/a\u2028b/su)`},
+		{name: "paragraph separator", pattern: "a\u2029b", expected: `.regex(/a\u2029b/su)`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			source := emitString(t, patternSpec(test.pattern))
-			if !strings.Contains(source, test.want) {
-				t.Errorf("source lacks %q:\n%s", test.want, source)
+			if !strings.Contains(source, test.expected) {
+				t.Errorf("source lacks %q:\n%s", test.expected, source)
 			}
 			if strings.ContainsAny(source, "\r\u2028\u2029") {
 				t.Error("source contains a raw line break outside the regex escapes")
@@ -145,9 +145,9 @@ func TestPatternLiteralEscaping(t *testing.T) {
 
 func TestStringLengthUsesZodCodePointChecks(t *testing.T) {
 	source := emitString(t, readCorpus(t, "rules"))
-	want := "slug: z.string().min(3).max(8)"
-	if !strings.Contains(source, want) {
-		t.Errorf("source lacks %q", want)
+	expected := "slug: z.string().min(3).max(8)"
+	if !strings.Contains(source, expected) {
+		t.Errorf("source lacks %q", expected)
 	}
 	if strings.Contains(source, "s.length") {
 		t.Error("source counts string length in UTF-16 units")
@@ -156,7 +156,7 @@ func TestStringLengthUsesZodCodePointChecks(t *testing.T) {
 
 func TestEmitDepthGuardOnlyForRecursiveDeclarations(t *testing.T) {
 	recursive := emitString(t, readCorpus(t, "recursive"))
-	for _, want := range []string{
+	for _, expected := range []string{
 		"const depthLimited = ",
 		"nesting is deeper than 64 levels",
 		"const commentSchemaInner = z.object({",
@@ -165,8 +165,8 @@ func TestEmitDepthGuardOnlyForRecursiveDeclarations(t *testing.T) {
 		"const nodeSchemaInner = z.discriminatedUnion(\"kind\", [leafSchema, groupSchemaInner])",
 		"export const nodeSchema = depthLimited(nodeSchemaInner)",
 	} {
-		if !strings.Contains(recursive, want) {
-			t.Errorf("recursive source lacks %q", want)
+		if !strings.Contains(recursive, expected) {
+			t.Errorf("recursive source lacks %q", expected)
 		}
 	}
 	if strings.Contains(recursive, "export const leafSchema = depthLimited") {

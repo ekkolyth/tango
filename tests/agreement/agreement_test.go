@@ -24,17 +24,17 @@ func TestAgreement(t *testing.T) {
 			}
 			for side, results := range sides {
 				for index, got := range results {
-					want := samples[index]
-					if got.Accept == want.Accept {
+					expected := samples[index]
+					if got.Accept == expected.Accept {
 						if got.Accept && got.Error != "" {
-							t.Errorf("%s: %s: %s", side, want.Name, got.Error)
+							t.Errorf("%s: %s: %s", side, expected.Name, got.Error)
 						}
 						continue
 					}
-					if want.Accept {
-						t.Errorf("%s: %s: want accept, got reject: %s", side, want.Name, got.Error)
+					if expected.Accept {
+						t.Errorf("%s: %s: want accept, got reject: %s", side, expected.Name, got.Error)
 					} else {
-						t.Errorf("%s: %s: want reject, got accept", side, want.Name)
+						t.Errorf("%s: %s: want reject, got accept", side, expected.Name)
 					}
 				}
 			}
@@ -51,15 +51,15 @@ func TestZeroValues(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			out := generateCase(t, name)
 			for _, zero := range cases {
-				var got, want any
+				var got, expected any
 				if err := json.Unmarshal(runGoZero(t, out, zero.Type), &got); err != nil {
 					t.Fatalf("%s: runner output is not JSON: %v", zero.Type, err)
 				}
-				if err := json.Unmarshal(zero.Encoded, &want); err != nil {
+				if err := json.Unmarshal(zero.Encoded, &expected); err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(got, want) {
-					t.Errorf("zero %s encodes as %v, expected %v", zero.Type, got, want)
+				if !reflect.DeepEqual(got, expected) {
+					t.Errorf("zero %s encodes as %v, expected %v", zero.Type, got, expected)
 				}
 			}
 		})
@@ -359,9 +359,9 @@ func TestDepthLimit(t *testing.T) {
 			}
 			for side, results := range sides {
 				for index, got := range results {
-					want := testCase.samples[index]
-					if got.Accept != want.Accept {
-						t.Errorf("%s: %s: want accept=%v, got accept=%v: %s", side, want.Name, want.Accept, got.Accept, got.Error)
+					expected := testCase.samples[index]
+					if got.Accept != expected.Accept {
+						t.Errorf("%s: %s: want accept=%v, got accept=%v: %s", side, expected.Name, expected.Accept, got.Accept, got.Error)
 					}
 				}
 			}

@@ -7,10 +7,7 @@ import (
 	"github.com/ekkolyth/tango/internal/model"
 )
 
-// orderDecls returns the declarations so that no const is read before it is
-// defined, and records each declaration's loop in e.loopOf. Declarations that
-// reference each other form a loop; a loop's Objects come first and read their
-// loop-internal fields through getters.
+// no const is read before it is defined; records each declaration's loop in e.loopOf. Declarations that reference each other form a loop, whose Objects come first and read their loop-internal fields through getters
 func (e *emitter) orderDecls() ([]model.Decl, error) {
 	decls := e.spec.Decls
 	edges := e.spec.Edges()
@@ -80,8 +77,7 @@ func allEmitted(deps map[int]bool, emitted []bool) bool {
 	return true
 }
 
-// orderLoop puts a loop's Objects first, then the rest, each after the loop
-// members it references.
+// Objects first, then the rest, each after the loop members it references
 func (e *emitter) orderLoop(members []int, edges [][]int) ([]model.Decl, error) {
 	decls := e.spec.Decls
 	var ordered []model.Decl
