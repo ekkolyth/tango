@@ -69,7 +69,6 @@ func GoTopLevel(d model.Decl) []string {
 	return names
 }
 
-// TSTopLevel lists every exported TypeScript identifier generated for d.
 func TSTopLevel(d model.Decl, hasInput bool) []string {
 	names := []string{TSSchema(d.Name), d.Name}
 	if hasInput {
