@@ -51,8 +51,6 @@ var depthLimitedHelper = fmt.Sprintf(`const depthLimited = <O, I>(schema: z.ZodT
 
 `, wire.MaxDepth)
 
-const plainDatePattern = `^\d{4}-\d{2}-\d{2}$`
-
 var identifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
 type emitter struct {
@@ -137,7 +135,7 @@ func (e *emitter) codecs() string {
   { decode: (s) => Temporal.PlainDate.from(s), encode: (d) => d.toString() },
 )
 
-`, regexLiteralBody(plainDatePattern))
+`, regexLiteralBody(wire.DatePattern))
 	}
 	return out.String()
 }
@@ -197,13 +195,13 @@ func (e *emitter) refSchema(name string) string {
 func (e *emitter) declExpr(decl model.Decl) (string, error) {
 	object, isObject := decl.Type.(model.Object)
 	if !isObject {
-		return e.typeExpr(decl.Type, "")
+		return e.typeExpr(decl.Type)
 	}
 	loop := e.loopOf[decl.Name]
 	var out strings.Builder
 	out.WriteString("z.object({\n")
 	for _, field := range object.Fields {
-		expression, err := e.fieldExpr(field, "  ")
+		expression, err := e.fieldExpr(field)
 		if err != nil {
 			return "", err
 		}
@@ -219,8 +217,8 @@ func (e *emitter) declExpr(decl model.Decl) (string, error) {
 	return out.String(), nil
 }
 
-func (e *emitter) fieldExpr(field model.Field, indent string) (string, error) {
-	expression, err := e.typeExpr(field.Type, indent)
+func (e *emitter) fieldExpr(field model.Field) (string, error) {
+	expression, err := e.typeExpr(field.Type)
 	if err != nil {
 		return "", err
 	}
@@ -238,7 +236,7 @@ func (e *emitter) fieldExpr(field model.Field, indent string) (string, error) {
 	return expression, nil
 }
 
-func (e *emitter) typeExpr(t model.Type, indent string) (string, error) {
+func (e *emitter) typeExpr(t model.Type) (string, error) {
 	switch typed := t.(type) {
 	case model.Primitive:
 		return primitiveExpr(typed)
@@ -251,7 +249,7 @@ func (e *emitter) typeExpr(t model.Type, indent string) (string, error) {
 		}
 		return "z.enum([" + strings.Join(values, ", ") + "])", nil
 	case model.Array:
-		elem, err := e.typeExpr(typed.Elem, indent)
+		elem, err := e.typeExpr(typed.Elem)
 		if err != nil {
 			return "", err
 		}
@@ -264,23 +262,11 @@ func (e *emitter) typeExpr(t model.Type, indent string) (string, error) {
 		}
 		return out, nil
 	case model.Map:
-		value, err := e.typeExpr(typed.Value, indent)
+		value, err := e.typeExpr(typed.Value)
 		if err != nil {
 			return "", err
 		}
 		return "stringMap(" + value + ")", nil
-	case model.Object:
-		var out strings.Builder
-		out.WriteString("z.object({\n")
-		for _, field := range typed.Fields {
-			expression, err := e.fieldExpr(field, indent+"  ")
-			if err != nil {
-				return "", err
-			}
-			fmt.Fprintf(&out, "%s  %s: %s,\n", indent, propertyKey(field.Name), expression)
-		}
-		out.WriteString(indent + "})")
-		return out.String(), nil
 	case model.Union:
 		variants := make([]string, len(typed.Variants))
 		for index, variant := range typed.Variants {
@@ -325,21 +311,20 @@ func primitiveExpr(primitive model.Primitive) (string, error) {
 	default:
 		return "", fmt.Errorf("cannot emit TypeScript for primitive kind %d", primitive.Kind)
 	}
-	bounds := []struct {
-		method string
-		value  *model.Number
-	}{
-		{method: "gte", value: primitive.Minimum},
-		{method: "lte", value: primitive.Maximum},
-		{method: "gt", value: primitive.ExclusiveMinimum},
-		{method: "lt", value: primitive.ExclusiveMaximum},
-	}
-	for _, bound := range bounds {
-		if bound.value != nil {
-			out += fmt.Sprintf(".%s(%s)", bound.method, *bound.value)
+	for _, bound := range primitive.Bounds() {
+		if bound.Limit != nil {
+			out += fmt.Sprintf(".%s(%s)", zodBoundMethods[bound.Keyword], *bound.Limit)
 		}
 	}
 	return out, nil
+}
+
+// by model.Bound keyword
+var zodBoundMethods = map[string]string{
+	"minimum":          "gte",
+	"maximum":          "lte",
+	"exclusiveMinimum": "gt",
+	"exclusiveMaximum": "lt",
 }
 
 // safe between the slashes of a regex literal
