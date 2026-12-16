@@ -180,3 +180,27 @@ func TestEmitDepthGuardOnlyForRecursiveDeclarations(t *testing.T) {
 		}
 	}
 }
+
+func TestEmitPropertyDescriptions(t *testing.T) {
+	spec := &model.Spec{Decls: []model.Decl{{
+		Name: "User",
+		Type: model.Object{Fields: []model.Field{
+			{Name: "email", Doc: "Primary contact address.", Type: model.Primitive{Kind: model.String}, Required: true},
+			{Name: "note", Doc: "first line\nends */ here", Type: model.Primitive{Kind: model.String}},
+			{Name: "plain", Type: model.Primitive{Kind: model.String}, Required: true},
+		}},
+	}}}
+	source := emitString(t, spec)
+	for _, expected := range []string{
+		"z.object({\n  /**\n   * Primary contact address.\n   */\n  email: z.string(),\n",
+		"  /**\n   * first line\n   * ends *\\/ here\n   */\n  note: z.string().optional(),\n",
+		"  plain: z.string(),\n",
+	} {
+		if !strings.Contains(source, expected) {
+			t.Errorf("source lacks %q in:\n%s", expected, source)
+		}
+	}
+	if strings.Count(source, "/**") != 2 {
+		t.Errorf("source has %d doc comments, expected 2", strings.Count(source, "/**"))
+	}
+}

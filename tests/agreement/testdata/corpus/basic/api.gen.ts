@@ -52,6 +52,9 @@ export type Address = z.output<typeof addressSchema>
  */
 export const userSchema = z.object({
   id: z.int(),
+  /**
+   * Primary contact address.
+   */
   email: z.string().max(255),
   nickname: z.string().nullish(),
   bio: z.string().optional(),

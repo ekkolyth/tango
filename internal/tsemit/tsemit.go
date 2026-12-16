@@ -152,14 +152,7 @@ func (e *emitter) declaration(decl model.Decl) error {
 	if e.recursive[decl.Name] {
 		fmt.Fprintf(&e.body, "const %s = %s\n", e.innerSchema(decl.Name), expression)
 	}
-	if decl.Doc != "" {
-		e.body.WriteString("/**\n")
-		for line := range strings.SplitSeq(decl.Doc, "\n") {
-			line = strings.ReplaceAll(line, "*/", `*\/`)
-			e.body.WriteString(strings.TrimRight(" * "+line, " ") + "\n")
-		}
-		e.body.WriteString(" */\n")
-	}
+	e.body.WriteString(docComment(decl.Doc, ""))
 	if e.recursive[decl.Name] {
 		fmt.Fprintf(&e.body, "export const %s = depthLimited(%s)\n", schema, e.innerSchema(decl.Name))
 	} else {
@@ -171,6 +164,21 @@ func (e *emitter) declaration(decl model.Decl) error {
 	}
 	e.body.WriteString("\n")
 	return nil
+}
+
+// empty for no doc; a closing marker inside the text is escaped
+func docComment(doc, indent string) string {
+	if doc == "" {
+		return ""
+	}
+	var out strings.Builder
+	out.WriteString(indent + "/**\n")
+	for line := range strings.SplitSeq(doc, "\n") {
+		line = strings.ReplaceAll(line, "*/", `*\/`)
+		out.WriteString(strings.TrimRight(indent+" * "+line, " ") + "\n")
+	}
+	out.WriteString(indent + " */\n")
+	return out.String()
 }
 
 // unexported schema of a recursive declaration, wrapped by the exported one in the depth guard; exported names all end in Schema, so Inner cannot collide
@@ -200,6 +208,7 @@ func (e *emitter) declExpr(decl model.Decl) (string, error) {
 			return "", err
 		}
 		key := propertyKey(field.Name)
+		out.WriteString(docComment(field.Doc, "  "))
 		if slices.ContainsFunc(model.RefNames(field.Type), func(name string) bool { return loop[name] }) {
 			fmt.Fprintf(&out, "  get %s() { return %s },\n", key, expression)
 		} else {
