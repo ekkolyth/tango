@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"iter"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,9 +16,12 @@ import (
 
 var (
 	openAPIVersion   = regexp.MustCompile(`^3\.1\.\d+$`)
-	declarationName  = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	declarationName  = regexp.MustCompile(`^` + declarationNameGrammar + `$`)
 	yamlErrorAddress = regexp.MustCompile(`L(\d+)\.C(\d+)`)
 )
+
+// the one grammar for a declaration name, also what a $ref may point at
+const declarationNameGrammar = `[A-Z][A-Za-z0-9]*`
 
 type reader struct {
 	file        string
@@ -106,19 +110,12 @@ func (r *reader) readDocument(top *yaml.Node, spec *model.Spec) {
 }
 
 func (r *reader) readDeclarations(schemas *yaml.Node, spec *model.Spec) {
-	seen := map[string]bool{}
-	for i := 0; i+1 < len(schemas.Content); i += 2 {
-		key, value := schemas.Content[i], schemas.Content[i+1]
-		if seen[key.Value] {
-			continue
-		}
-		seen[key.Value] = true
-
+	for key, value := range firstOfEachKey(schemas) {
 		if !declarationName.MatchString(key.Value) {
 			r.add(key, "schema name %q must be PascalCase: a capital letter, then letters and digits", key.Value)
 		}
 
-		decl := model.Decl{Name: key.Value, Pos: model.Pos{Line: key.Line, Col: key.Column}}
+		decl := model.Decl{Name: key.Value, Pos: positionOf(key)}
 		if anchored := firstAnchorOrAlias(key, value); anchored != nil {
 			if !r.reportedAnchor {
 				r.reportedAnchor = true
@@ -133,9 +130,8 @@ func (r *reader) readDeclarations(schemas *yaml.Node, spec *model.Spec) {
 	}
 }
 
-// true when any repeated scalar key was reported at its repeat; yaml.Node loading keeps duplicates
-func (r *reader) checkDuplicateKeys(mapping *yaml.Node) bool {
-	found := false
+// a repeated key is reported at its repeat; yaml.Node loading keeps duplicates
+func (r *reader) checkDuplicateKeys(mapping *yaml.Node) {
 	seen := map[string]bool{}
 	for i := 0; i < len(mapping.Content); i += 2 {
 		key := mapping.Content[i]
@@ -144,11 +140,26 @@ func (r *reader) checkDuplicateKeys(mapping *yaml.Node) bool {
 		}
 		if seen[key.Value] {
 			r.add(key, "duplicate key %q", key.Value)
-			found = true
 		}
 		seen[key.Value] = true
 	}
-	return found
+}
+
+// pairs in order, minus repeats checkDuplicateKeys already reported
+func firstOfEachKey(mapping *yaml.Node) iter.Seq2[*yaml.Node, *yaml.Node] {
+	return func(yield func(key, value *yaml.Node) bool) {
+		seen := map[string]bool{}
+		for i := 0; i+1 < len(mapping.Content); i += 2 {
+			key := mapping.Content[i]
+			if seen[key.Value] {
+				continue
+			}
+			seen[key.Value] = true
+			if !yield(key, mapping.Content[i+1]) {
+				return
+			}
+		}
+	}
 }
 
 func mappingValue(mapping *yaml.Node, name string) *yaml.Node {
