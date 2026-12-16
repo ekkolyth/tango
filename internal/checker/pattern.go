@@ -18,6 +18,7 @@ const (
 	featurePOSIX          = "POSIX classes"
 	featureUnicode        = "Unicode and hex escapes"
 	featureLazyQuantifier = "lazy quantifiers"
+	featureNestedRepeat   = "nested repetition"
 )
 
 // the characters a backslash may precede; what JavaScript's u flag accepts
@@ -43,6 +44,13 @@ type patternScanner struct {
 
 	// whether the token just read can take a quantifier
 	repeatable bool
+
+	// per open group, whether its body so far holds a quantifier or an alternation
+	groups []bool
+
+	// whether the group just closed held one, and whether it was the last token
+	closedHadRepeat bool
+	afterGroup      bool
 }
 
 func (s *patternScanner) rest() string { return s.text[s.pos:] }
@@ -50,6 +58,8 @@ func (s *patternScanner) rest() string { return s.text[s.pos:] }
 func (s *patternScanner) run() string {
 	for s.pos < len(s.text) {
 		var feature string
+		followsGroup := s.afterGroup
+		s.afterGroup = false
 		switch char := s.text[s.pos]; {
 		case char >= 0x80:
 			return featureUnicode
@@ -66,18 +76,27 @@ func (s *patternScanner) run() string {
 			if !s.repeatable {
 				return featureSyntax
 			}
-			feature = s.counted()
+			feature = s.counted(followsGroup)
+		case char == ')':
+			s.pos++
+			s.closeGroup()
+			s.repeatable = true
 		case char == '*' || char == '+' || char == '?':
 			if !s.repeatable {
 				return featureSyntax
 			}
 			s.pos++
-			feature = s.lazySuffix()
+			if feature = s.repeated(char != '?', followsGroup); feature == "" {
+				feature = s.lazySuffix()
+			}
 		case char == ']' || char == '}':
 			return featureSyntax
 		default:
 			s.pos++
 			s.repeatable = char != '^' && char != '$' && char != '|'
+			if char == '|' {
+				s.markRepeat()
+			}
 		}
 		if feature != "" {
 			return feature
@@ -167,11 +186,13 @@ func (s *patternScanner) group() string {
 	rest := s.rest()
 	if !strings.HasPrefix(rest, "(?") {
 		s.pos++
+		s.groups = append(s.groups, false)
 		return ""
 	}
 	switch {
 	case strings.HasPrefix(rest, "(?:"):
 		s.pos += len("(?:")
+		s.groups = append(s.groups, false)
 		return ""
 	case strings.HasPrefix(rest, "(?="), strings.HasPrefix(rest, "(?!"),
 		strings.HasPrefix(rest, "(?<="), strings.HasPrefix(rest, "(?<!"):
@@ -183,14 +204,46 @@ func (s *patternScanner) group() string {
 }
 
 // counted consumes {n}, {n,} or {n,m} and any lazy marker after it.
-func (s *patternScanner) counted() string {
+func (s *patternScanner) counted(followsGroup bool) string {
 	rest := s.rest()
 	end := strings.IndexByte(rest, '}')
 	if end < 0 || !countedQuantifier.MatchString(rest[:end+1]) {
 		return featureSyntax
 	}
 	s.pos += end + 1
+	if feature := s.repeated(strings.HasSuffix(rest[:end+1], ",}"), followsGroup); feature != "" {
+		return feature
+	}
 	return s.lazySuffix()
+}
+
+func (s *patternScanner) markRepeat() {
+	if len(s.groups) > 0 {
+		s.groups[len(s.groups)-1] = true
+	}
+}
+
+func (s *patternScanner) closeGroup() {
+	if len(s.groups) == 0 {
+		return
+	}
+	last := len(s.groups) - 1
+	s.closedHadRepeat = s.groups[last]
+	s.groups = s.groups[:last]
+	s.afterGroup = true
+	if s.closedHadRepeat {
+		s.markRepeat()
+	}
+}
+
+// repeated records a quantifier and refuses an unbounded one on a group whose
+// body already repeats or alternates, which backtracks catastrophically in JavaScript
+func (s *patternScanner) repeated(unbounded, followsGroup bool) string {
+	if unbounded && followsGroup && s.closedHadRepeat {
+		return featureNestedRepeat
+	}
+	s.markRepeat()
+	return ""
 }
 
 var countedQuantifier = regexp.MustCompile(`^\{\d+(,\d*)?\}$`)
