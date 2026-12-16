@@ -3,6 +3,9 @@ package reader
 import (
 	"regexp"
 	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v4"
 
@@ -42,6 +45,14 @@ func Read(file string, data []byte) (*model.Spec, diag.List) {
 	return spec, diagnostics
 }
 
+// spec text as written, escaped only when it holds a character a terminal would act on
+func echo(text string) string {
+	if utf8.ValidString(text) && !strings.ContainsFunc(text, func(char rune) bool { return !unicode.IsPrint(char) }) {
+		return text
+	}
+	return strconv.Quote(text)
+}
+
 func yamlErrorPosition(text string) (line, col int) {
 	match := yamlErrorAddress.FindStringSubmatch(text)
 	if match == nil {
@@ -69,7 +80,7 @@ func (r *reader) readDocument(top *yaml.Node, spec *model.Spec) {
 		return
 	}
 	if !openAPIVersion.MatchString(version.Value) {
-		r.add(version, "OpenAPI %s is not supported; TanGo reads OpenAPI 3.1 only", version.Value)
+		r.add(version, "OpenAPI %s is not supported; TanGo reads OpenAPI 3.1 only", echo(version.Value))
 		return
 	}
 

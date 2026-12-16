@@ -274,7 +274,7 @@ func TestReadRefusals(t *testing.T) {
 		{name: "minimum on string", source: schemaDoc(`{type: string, minimum: 1}`), marker: "minimum", skip: 0, expected: `"minimum" is not allowed on a string`},
 		{
 			name: "minLength on integer", source: schemaDoc(`{type: integer, format: int32, minLength: 1}`), marker: "minLength", skip: 0,
-			expected: `"minLength" is not allowed on a integer`,
+			expected: `"minLength" is not allowed on an integer`,
 		},
 		{name: "negative minLength", source: schemaDoc(`{type: string, minLength: -1}`), marker: "-1", skip: 0, expected: `"minLength" must be a non-negative integer`},
 		{name: "fractional minLength", source: schemaDoc(`{type: string, minLength: 1.5}`), marker: "1.5", skip: 0, expected: `"minLength" must be a non-negative integer`},
@@ -313,6 +313,10 @@ func TestReadRefusals(t *testing.T) {
 		{
 			name: "null type", source: schemaDoc(`{type: "null"}`), marker: `"null"`, skip: 0,
 			expected: `type "null" is not supported on its own; write [T, "null"] on an object field`,
+		},
+		{
+			name: "openapi version with a control character", source: "openapi: \"3.0.\\e3\"\ncomponents:\n  schemas: {}\n", marker: `"3.0.`, skip: 0,
+			expected: "OpenAPI \"3.0.\\x1b3\" is not supported; TanGo reads OpenAPI 3.1 only",
 		},
 		{name: "title", source: schemaDoc(`{type: string, title: x}`), marker: "title", skip: 0, expected: `"title" is not part of the TanGo dialect`},
 		{
@@ -700,7 +704,7 @@ func TestReadCompositeRefusals(t *testing.T) {
 		},
 		{
 			name: "const on an integer", schema: `{type: object, properties: {a: {type: integer, format: int32, const: 5}}}`,
-			marker: "const", skip: 0, expected: `"const" is not allowed on a integer`,
+			marker: "const", skip: 0, expected: `"const" is not allowed on an integer`,
 		},
 		{
 			name: "ref to another file", schema: `{type: object, properties: {a: {$ref: './other.yaml#/Foo'}}}`,
@@ -832,13 +836,19 @@ func TestReadCompositeRefusals(t *testing.T) {
 			name: "enum value that is a number", schema: `{type: string, enum: [5]}`,
 			marker: "5", skip: 0, expected: `enum value 5 must be a string of letters, digits, hyphens, and underscores, starting with a letter`,
 		},
+		{
+			name: "enum value that is a scalar with a control character", schema: `{type: string, enum: [!!int "\e"]}`,
+			marker: "!!int", skip: 0, expected: `enum value "\x1b" must be a string of letters, digits, hyphens, and underscores, starting with a letter`,
+		},
+		{name: "format that is a list", schema: `{type: string, format: [uuid]}`, marker: "[uuid]", skip: 0, expected: `"format" must be a string`},
+		{name: "format that is a mapping", schema: `{type: integer, format: {a: b}}`, marker: "{a: b}", skip: 0, expected: `"format" must be a string`},
 		{name: "enum lists a value twice", schema: `{type: string, enum: [a, a]}`, marker: "a]", skip: 0, expected: `enum lists "a" twice`},
 		{name: "enum beside another key", schema: `{type: string, enum: [a], minLength: 1}`, marker: "minLength", skip: 0, expected: `"minLength" is not allowed beside enum`},
 		{name: "items on a string", schema: `{type: string, items: {type: string}}`, marker: "items", skip: 0, expected: `"items" is not allowed on a string`},
-		{name: "enum on an integer", schema: `{type: integer, format: int32, enum: [a]}`, marker: "enum", skip: 0, expected: `"enum" is not allowed on a integer`},
-		{name: "minimum on an array", schema: `{type: array, items: {type: string}, minimum: 1}`, marker: "minimum", skip: 0, expected: `"minimum" is not allowed on a array`},
-		{name: "minLength on an object", schema: `{type: object, properties: {}, minLength: 1}`, marker: "minLength", skip: 0, expected: `"minLength" is not allowed on a object`},
-		{name: "required on a map", schema: `{type: object, additionalProperties: {type: string}, required: [a]}`, marker: "required", skip: 0, expected: `"required" is not allowed on a object`},
+		{name: "enum on an integer", schema: `{type: integer, format: int32, enum: [a]}`, marker: "enum", skip: 0, expected: `"enum" is not allowed on an integer`},
+		{name: "minimum on an array", schema: `{type: array, items: {type: string}, minimum: 1}`, marker: "minimum", skip: 0, expected: `"minimum" is not allowed on an array`},
+		{name: "minLength on an object", schema: `{type: object, properties: {}, minLength: 1}`, marker: "minLength", skip: 0, expected: `"minLength" is not allowed on an object`},
+		{name: "required on a map", schema: `{type: object, additionalProperties: {type: string}, required: [a]}`, marker: "required", skip: 0, expected: `"required" is not allowed on an object`},
 		{
 			name: "nullable", schema: `{type: string, nullable: true}`, marker: "nullable", skip: 0,
 			expected: `nullable is OpenAPI 3.0; write type: [T, "null"] on an object field`,

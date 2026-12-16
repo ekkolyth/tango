@@ -272,7 +272,7 @@ func spelling(node *yaml.Node) string {
 	case node.Tag == "!!str":
 		return strconv.Quote(node.Value)
 	}
-	return node.Value
+	return echo(node.Value)
 }
 
 func (r *reader) readLiteral(entries []entry, constEntry entry, where position) (model.Type, string) {
@@ -674,11 +674,24 @@ func (r *reader) primitiveKind(typeName string, typeNode *yaml.Node, entries []e
 		return model.String
 	}
 
+	if format.value.Kind != yaml.ScalarNode {
+		r.add(format.value, `"format" must be a string`)
+		return model.String
+	}
+
 	kind, supported := formatKinds[typeName][format.value.Value]
 	if !supported {
 		r.add(format.value, "%s format %q is not supported; %s", typeName, format.value.Value, formatAdvice[typeName])
 	}
 	return kind
+}
+
+func article(typeName string) string {
+	switch typeName {
+	case "integer", "array", "object":
+		return "an"
+	}
+	return "a"
 }
 
 func (r *reader) refuseKey(key *yaml.Node, typeName string) {
@@ -687,7 +700,7 @@ func (r *reader) refuseKey(key *yaml.Node, typeName string) {
 		return
 	}
 	if dialectKeys[key.Value] {
-		r.add(key, "%q is not allowed on a %s", key.Value, typeName)
+		r.add(key, "%q is not allowed on %s %s", key.Value, article(typeName), typeName)
 		return
 	}
 	r.add(key, "%q is not part of the TanGo dialect", key.Value)
