@@ -105,26 +105,11 @@ func (c *checker) checkConstFields(owner string, object model.Object) {
 		if field.Required && !field.Nullable {
 			continue
 		}
-		if c.isDiscriminator(owner, field.Name) {
+		if c.spec.IsDiscriminator(owner, field.Name) {
 			continue
 		}
 		c.add(field.Pos, "const property %q must be required and non-null", field.Name)
 	}
-}
-
-func (c *checker) isDiscriminator(owner, property string) bool {
-	for _, decl := range c.spec.Decls {
-		union, isUnion := decl.Type.(model.Union)
-		if !isUnion || union.Discriminator != property {
-			continue
-		}
-		for _, variant := range union.Variants {
-			if variant.Name == owner {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (c *checker) checkUnion(union model.Union) {
@@ -167,13 +152,12 @@ func (c *checker) variantTag(union model.Union, variant model.Ref, decl model.De
 }
 
 func (c *checker) objectVariantTag(union model.Union, variant model.Ref, object model.Object) (string, bool) {
-	index := slices.IndexFunc(object.Fields, func(field model.Field) bool { return field.Name == union.Discriminator })
-	if index < 0 {
+	field, found := union.DiscriminatorField(object)
+	if !found {
 		c.add(variant.Pos, "union variant %q needs a %q property with a const", variant.Name, union.Discriminator)
 		return "", false
 	}
 
-	field := object.Fields[index]
 	if _, invalid := field.Type.(model.Invalid); invalid {
 		return "", false
 	}
@@ -226,20 +210,11 @@ func (c *checker) checkPrimitive(primitive model.Primitive) {
 }
 
 func (c *checker) checkNumberBounds(primitive model.Primitive) {
-	rules := []struct {
-		name  string
-		value *model.Number
-	}{
-		{name: "minimum", value: primitive.Minimum},
-		{name: "maximum", value: primitive.Maximum},
-		{name: "exclusiveMinimum", value: primitive.ExclusiveMinimum},
-		{name: "exclusiveMaximum", value: primitive.ExclusiveMaximum},
-	}
-	for _, rule := range rules {
-		if rule.value == nil {
+	for _, bound := range primitive.Bounds() {
+		if bound.Limit == nil {
 			continue
 		}
-		c.checkNumberRule(primitive, rule.name, string(*rule.value))
+		c.checkNumberRule(primitive, bound.Keyword, string(*bound.Limit))
 	}
 
 	if primitive.Minimum != nil && primitive.Maximum != nil {
@@ -304,13 +279,12 @@ func (c *checker) requiredObjects(decl model.Decl) []string {
 	}
 	var targets []string
 	for _, field := range object.Fields {
-		target, isRef := field.Type.(model.Ref)
-		if !isRef || !field.Required || field.Nullable {
+		if !field.Required || field.Nullable {
 			continue
 		}
-		if targetDecl, found := c.spec.Lookup(target.Name); found {
+		if targetDecl, found := c.spec.Resolve(field.Type); found {
 			if _, isObject := targetDecl.Type.(model.Object); isObject {
-				targets = append(targets, target.Name)
+				targets = append(targets, targetDecl.Name)
 			}
 		}
 	}
@@ -319,42 +293,41 @@ func (c *checker) requiredObjects(decl model.Decl) []string {
 
 // array, map, and union declarations the type points at, through inline arrays and maps
 func (c *checker) objectFreeRefs(decl model.Decl) []string {
-	var names []string
+	var refs []model.Ref
 	switch typed := decl.Type.(type) {
 	case model.Array:
-		names = refNames(typed.Elem)
+		refs = refsThroughArraysAndMaps(typed.Elem)
 	case model.Map:
-		names = refNames(typed.Value)
+		refs = refsThroughArraysAndMaps(typed.Value)
 	case model.Union:
-		for _, variant := range typed.Variants {
-			names = append(names, variant.Name)
-		}
+		refs = typed.Variants
 	default:
 		return nil
 	}
 
 	var targets []string
-	for _, name := range names {
-		targetDecl, found := c.spec.Lookup(name)
+	for _, ref := range refs {
+		targetDecl, found := c.spec.Resolve(ref)
 		if !found {
 			continue
 		}
 		switch targetDecl.Type.(type) {
 		case model.Array, model.Map, model.Union:
-			targets = append(targets, name)
+			targets = append(targets, ref.Name)
 		}
 	}
 	return targets
 }
 
-func refNames(t model.Type) []string {
+// the Ref at the end of a chain of arrays and maps, unlike model.RefNames, which walks every type
+func refsThroughArraysAndMaps(t model.Type) []model.Ref {
 	switch typed := t.(type) {
 	case model.Ref:
-		return []string{typed.Name}
+		return []model.Ref{typed}
 	case model.Array:
-		return refNames(typed.Elem)
+		return refsThroughArraysAndMaps(typed.Elem)
 	case model.Map:
-		return refNames(typed.Value)
+		return refsThroughArraysAndMaps(typed.Value)
 	}
 	return nil
 }
