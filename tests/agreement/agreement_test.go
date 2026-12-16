@@ -74,6 +74,7 @@ import (
 	"os"
 
 	"agreementcase/api"
+	"github.com/ekkolyth/tango"
 )
 
 func main() {
@@ -81,6 +82,12 @@ func main() {
 		api.Matrix{nil, {"a"}},
 		api.Groups{"a": nil},
 		api.Grid{Rows: [][]int32{nil}, ByName: map[string]map[string]float64{"a": nil}},
+		api.Grid{
+			Opt:     [][]string{nil},
+			ReqNull: []map[string]string{nil},
+			OptNull: tango.NewNullableWithValue(map[string][]bool{"a": nil}),
+			Names:   tango.NewNullableWithValue([]string(nil)),
+		},
 	}
 	for _, value := range values {
 		encoded, err := json.Marshal(value)
@@ -107,7 +114,8 @@ func TestNestedNilEncoding(t *testing.T) {
 	expected := []string{
 		`[[],["a"]]`,
 		`{"a":[]}`,
-		`{"rows":[[]],"byName":{"a":{}}}`,
+		`{"rows":[[]],"byName":{"a":{}},"reqNull":null}`,
+		`{"rows":[],"byName":{},"opt":[[]],"reqNull":[{}],"optNull":{"a":[]},"names":[]}`,
 	}
 	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if !reflect.DeepEqual(got, expected) {
@@ -122,6 +130,7 @@ import (
 	"fmt"
 
 	"agreementcase/api"
+	"github.com/ekkolyth/tango"
 )
 
 func main() {
@@ -135,6 +144,11 @@ func main() {
 		api.Frame{Shape: (*api.Square)(nil)},
 		api.Frame{Shape: api.Circle{Radius: 1}, Backdrop: (*api.Circle)(nil)},
 		api.Drawing{Shapes: []api.Shape{api.Circle{Radius: 1}}, Main: api.Square{Side: 2}},
+		api.Drawing{Shapes: []api.Shape{}, ByName: map[string]api.Shape{"b": nil, "a": nil}},
+		api.Drawing{Shapes: []api.Shape{}, ByName: map[string]api.Shape{"a": api.Circle{Radius: 1}}},
+		api.Drawing{Shapes: []api.Shape{}, Named: api.Roster{api.Circle{Radius: 1}, nil}},
+		api.Frame{Shape: api.Circle{Radius: 1}, Alt: tango.NewNullableWithValue[api.Shape](nil)},
+		api.Frame{Shape: api.Circle{Radius: 1}, Alt: tango.NewNullableWithValue[api.Shape](api.Square{Side: 2})},
 	}
 	for _, value := range values {
 		encoded, err := json.Marshal(value)
@@ -168,6 +182,11 @@ func TestNilUnionEncoding(t *testing.T) {
 		`error: property "shape" is required`,
 		`{"shape":{"kind":"circle","radius":1},"backdrop":null}`,
 		`{"shapes":[{"kind":"circle","radius":1}],"main":{"kind":"square","side":2}}`,
+		`error: byName["a"]: must not be nil`,
+		`{"shapes":[],"byName":{"a":{"kind":"circle","radius":1}}}`,
+		`error: named[1]: must not be nil`,
+		`error: alt: must not be nil`,
+		`{"shape":{"kind":"circle","radius":1},"backdrop":null,"alt":{"kind":"square","side":2}}`,
 	}
 	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if len(got) != len(expected) {

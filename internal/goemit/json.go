@@ -11,8 +11,7 @@ import (
 	"github.com/ekkolyth/tango/internal/wire"
 )
 
-// helper is a function every generated file shares. The generated file gets
-// its own copy so the runtime package's public surface stays small.
+// copied into each generated file so the runtime package's public surface stays small
 type helper struct {
 	name    string
 	needs   []string
@@ -55,9 +54,8 @@ var helpers = []helper{
 	},
 	{
 		name: "tangoDepth",
-		source: `// tangoDepth is how deeply data nests: a scalar is 0, an object or array is 1
-// plus its deepest member, and an empty one is 1. It scans the bytes once,
-// skipping strings, and builds nothing.
+		source: `// a scalar is 0, an object or array is 1 plus its deepest member, an empty one is 1
+// scans the bytes once, skipping strings, and builds nothing
 func tangoDepth(data []byte) int {
 	depth, deepest := 0, 0
 	inString, escaped := false, false
@@ -259,7 +257,7 @@ func tangoIsUUID(text string) bool {
 	},
 }
 
-// useHelper marks a helper, and the helpers it calls, for the generated file.
+// also marks the helpers it calls
 func (e *emitter) useHelper(name string) {
 	if e.helpers[name] {
 		return
@@ -298,9 +296,7 @@ func (e *emitter) helperSource() string {
 	return source.String()
 }
 
-// depthCheck writes the first statements of the decoder of a declaration in a
-// reference loop: refuse data nested deeper than the limit before decoding any
-// of it. zero is the value the decoder returns with the error.
+// refuses data nested deeper than the limit before any of it is decoded; zero is the value returned with the error
 func (e *emitter) depthCheck(decl model.Decl, zero string) {
 	if !e.recursive[decl.Name] {
 		return
@@ -310,7 +306,6 @@ func (e *emitter) depthCheck(decl model.Decl, zero string) {
 	fmt.Fprintf(&e.body, "if tangoDepth(data) > %[1]d {\nreturn %[2]serrors.New(\"nesting is deeper than %[1]d levels\")\n}\n", wire.MaxDepth, zero)
 }
 
-// jsonMethods writes the UnmarshalJSON and MarshalJSON of a declared type.
 func (e *emitter) jsonMethods(decl model.Decl) error {
 	switch typed := decl.Type.(type) {
 	case model.Object:
@@ -341,7 +336,7 @@ func (v %[1]s) MarshalJSON() ([]byte, error) {
 `, decl.Name)
 }
 
-// definedJSON covers a declaration that is a primitive, array, map, or ref.
+// declarations that are a primitive, array, map, or ref
 func (e *emitter) definedJSON(decl model.Decl) error {
 	underlying, err := e.typeExpr(decl.Type)
 	if err != nil {
@@ -363,7 +358,7 @@ func (e *emitter) definedJSON(decl model.Decl) error {
 	case model.Map:
 		e.body.WriteString("if v == nil {\nreturn []byte(\"{}\"), nil\n}\n")
 	}
-	if isCollection(decl.Type) {
+	if needsElementEncoder(e.spec, decl.Type) {
 		encoder, err := e.collectionEncoder(decl.Type)
 		if err != nil {
 			return err
@@ -442,7 +437,7 @@ func (e *emitter) fieldDecode(field model.Field) error {
 	return nil
 }
 
-// assign decodes raw into dest the way the field's wrapping holds it.
+// follows the field's wrapping
 func (e *emitter) assign(out *bytes.Buffer, field model.Field, dest, path string) error {
 	wrap := e.fieldWrap(field)
 	if wrap == wrapNone {
@@ -475,9 +470,7 @@ var scalarDecoders = map[model.PrimitiveKind]string{
 	model.DateTime: "tangoDateTime",
 }
 
-// decodeInto writes statements that decode the JSON in raw into dest, which
-// must be addressable. path is a Go expression for the error prefix; depth
-// keeps the names of nested decoders apart.
+// dest must be addressable; path is a Go expression for the error prefix; depth keeps nested decoder names apart
 func (e *emitter) decodeInto(out *bytes.Buffer, t model.Type, raw, dest, path string, depth int) error {
 	e.useHelper("tangoAt")
 	switch typed := t.(type) {
@@ -607,15 +600,20 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	switch wrap := e.fieldWrap(field); {
 	case wrap == wrapNullable:
 		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\n", access)
-		if needsElementEncoder(e.spec, field.Type) {
-			fmt.Fprintf(&e.body, "if inner, present := %s.Get(); present {\n", access)
-			if err := e.writeValue(field, name, "inner"); err != nil {
-				return err
-			}
-			fmt.Fprintf(&e.body, "} else {\nwrite(%s, nil)\n}\n}\n", name)
+		_, isUnion := e.unionDecl(field.Type)
+		if !isCollection(field.Type) && !isUnion {
+			fmt.Fprintf(&e.body, "write(%s, %s)\n}\n", name, access)
 			return nil
 		}
-		fmt.Fprintf(&e.body, "write(%s, %s)\n}\n", name, access)
+		fmt.Fprintf(&e.body, "if inner, present := %s.Get(); present {\n", access)
+		if isUnion {
+			e.use("errors")
+			fmt.Fprintf(&e.body, "if %s {\nif failure == nil {\nfailure = tangoAt(%s, errors.New(\"must not be nil\"))\n}\n} else {\nwrite(%s, inner)\n}\n",
+				e.nilCheck(field.Type, "inner"), name, name)
+		} else if err := e.writeEncoded(field, name, "inner"); err != nil {
+			return err
+		}
+		fmt.Fprintf(&e.body, "} else {\nwrite(%s, nil)\n}\n}\n", name)
 	case !field.Required:
 		fmt.Fprintf(&e.body, "if %s {\n", e.presentCheck(field.Type, access))
 		if err := e.writeValue(field, name, access); err != nil {
@@ -637,8 +635,7 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	return nil
 }
 
-// encodeRequired writes a required, non-nullable field. An inline array or
-// map that is nil goes out empty, because the decoder refuses null.
+// a nil inline array or map goes out empty, because the decoder refuses null
 func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	switch field.Type.(type) {
 	case model.Array, model.Map:
@@ -662,13 +659,16 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 	return nil
 }
 
-// writeValue writes a present value. One holding an array or map inside an
-// array or map is encoded element by element so no nested nil becomes null.
+// an array or map inside an array or map is encoded element by element so no nested nil becomes null
 func (e *emitter) writeValue(field model.Field, name, access string) error {
 	if !needsElementEncoder(e.spec, field.Type) {
 		fmt.Fprintf(&e.body, "write(%s, %s)\n", name, access)
 		return nil
 	}
+	return e.writeEncoded(field, name, access)
+}
+
+func (e *emitter) writeEncoded(field model.Field, name, access string) error {
 	encoder, err := e.collectionEncoder(field.Type)
 	if err != nil {
 		return err
@@ -686,8 +686,7 @@ func isCollection(t model.Type) bool {
 	return false
 }
 
-// nilCheck returns a Go condition that is true when access holds no value. A
-// union also counts a nil pointer to one of its variants.
+// a union also counts a nil pointer to one of its variants
 func (e *emitter) nilCheck(t model.Type, access string) string {
 	if _, isUnion := e.unionDecl(t); isUnion {
 		e.useHelper("tangoIsNil")
@@ -696,7 +695,7 @@ func (e *emitter) nilCheck(t model.Type, access string) string {
 	return access + " == nil"
 }
 
-// presentCheck is the negation of nilCheck.
+// negation of nilCheck
 func (e *emitter) presentCheck(t model.Type, access string) string {
 	if _, isUnion := e.unionDecl(t); isUnion {
 		e.useHelper("tangoIsNil")
@@ -705,14 +704,12 @@ func (e *emitter) presentCheck(t model.Type, access string) string {
 	return access + " != nil"
 }
 
-// needsElementEncoder reports whether an inline array or map has to be encoded
-// element by element: nested collections, or union elements that must not be nil.
+// nested collections, or union elements that must not be nil
 func needsElementEncoder(spec *model.Spec, t model.Type) bool {
 	return hasNestedCollection(t) || holdsUnion(spec, t)
 }
 
-// holdsUnion reports whether t is an inline array or map whose innermost
-// element is a union.
+// innermost element is a union
 func holdsUnion(spec *model.Spec, t model.Type) bool {
 	var elem model.Type
 	switch typed := t.(type) {
@@ -738,9 +735,7 @@ func holdsUnion(spec *model.Spec, t model.Type) bool {
 	return isUnion
 }
 
-// hasNestedCollection reports whether t is an inline array or map whose
-// elements are themselves inline arrays or maps. A Ref element encodes through
-// its own MarshalJSON.
+// a Ref element encodes through its own MarshalJSON
 func hasNestedCollection(t model.Type) bool {
 	switch typed := t.(type) {
 	case model.Array:
@@ -751,9 +746,7 @@ func hasNestedCollection(t model.Type) bool {
 	return false
 }
 
-// collectionEncoder returns a function literal that marshals an inline array
-// or map, writing a nil one at any depth as [] or {}. Where the elements are
-// unions it refuses a nil one, naming its position.
+// writes a nil one at any depth as [] or {}; a nil union element is refused, naming its position
 func (e *emitter) collectionEncoder(t model.Type) (string, error) {
 	goType, err := e.typeExpr(t)
 	if err != nil {

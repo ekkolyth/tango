@@ -59,6 +59,8 @@ func TestEmitBasic(t *testing.T) {
 		"Scores map[string]int32 `json:\"scores,omitzero\"`",
 		"Address *Address `json:\"address,omitzero\"`",
 		"RoleAdmin Role = \"admin\"",
+		"Labels []string `json:\"labels\"`",
+		"Aliases tango.Nullable[[]string] `json:\"aliases,omitzero\"`",
 	} {
 		if !strings.Contains(collapsed, line) {
 			t.Errorf("source is missing %q\n%s", line, first)

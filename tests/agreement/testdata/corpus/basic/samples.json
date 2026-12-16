@@ -44,5 +44,10 @@
   {"name": "id below safe minimum", "type": "User", "accept": false, "json": {"id": -9007199254740992, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
   {"name": "role not in enum", "type": "User", "accept": false, "json": {"id": 1, "email": "a@b.co", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "owner", "tags": []}},
   {"name": "email at max length", "type": "User", "accept": true, "json": {"id": 1, "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
-  {"name": "email over max length", "type": "User", "accept": false, "json": {"id": 1, "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}}
+  {"name": "email over max length", "type": "User", "accept": false, "json": {"id": 1, "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "deletedAt": null, "createdAt": "2024-01-15T10:30:00Z", "role": "admin", "tags": []}},
+  {"name": "labelled null labels", "type": "Labelled", "accept": true, "json": {"labels": null}},
+  {"name": "labelled with aliases", "type": "Labelled", "accept": true, "json": {"labels": ["a"], "aliases": ["b"]}},
+  {"name": "labelled null aliases", "type": "Labelled", "accept": true, "json": {"labels": [], "aliases": null}},
+  {"name": "labelled missing labels", "type": "Labelled", "accept": false, "json": {"aliases": []}},
+  {"name": "labelled null label element", "type": "Labelled", "accept": false, "json": {"labels": [null]}}
 ]

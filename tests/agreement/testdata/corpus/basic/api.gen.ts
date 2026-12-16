@@ -65,3 +65,9 @@ export const userSchema = z.object({
 })
 export type User = z.output<typeof userSchema>
 export type UserInput = z.input<typeof userSchema>
+
+export const labelledSchema = z.object({
+  labels: z.array(z.string()).nullable(),
+  aliases: z.array(z.string()).nullish(),
+})
+export type Labelled = z.output<typeof labelledSchema>

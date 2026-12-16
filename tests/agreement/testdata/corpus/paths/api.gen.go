@@ -375,12 +375,7 @@ func (v Tags) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("[]"), nil
 	}
-	return func(value []string) ([]byte, error) {
-		if value == nil {
-			return []byte("[]"), nil
-		}
-		return json.Marshal(value)
-	}([]string(v))
+	return json.Marshal([]string(v))
 }
 
 func (v Tags) tangoValidate(path string, issues *[]tango.Issue) {

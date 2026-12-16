@@ -14,5 +14,13 @@
   {"name": "frame with null backdrop", "type": "Frame", "accept": true, "json": {"shape": {"kind": "circle", "radius": 1}, "backdrop": null}},
   {"name": "frame with null shape", "type": "Frame", "accept": false, "json": {"shape": null, "backdrop": null}},
   {"name": "non-string tag", "type": "Shape", "accept": false, "json": {"kind": 1, "radius": 2}},
-  {"name": "frame without backdrop", "type": "Frame", "accept": false, "json": {"shape": {"kind": "circle", "radius": 1}}}
+  {"name": "frame without backdrop", "type": "Frame", "accept": false, "json": {"shape": {"kind": "circle", "radius": 1}}},
+  {"name": "drawing with byName", "type": "Drawing", "accept": true, "json": {"shapes": [], "byName": {"a": {"kind": "circle", "radius": 1}}}},
+  {"name": "drawing with null byName value", "type": "Drawing", "accept": false, "json": {"shapes": [], "byName": {"a": null}}},
+  {"name": "drawing with named shapes", "type": "Drawing", "accept": true, "json": {"shapes": [], "named": [{"kind": "square", "side": 1}]}},
+  {"name": "drawing with null named element", "type": "Drawing", "accept": false, "json": {"shapes": [], "named": [null]}},
+  {"name": "roster", "type": "Roster", "accept": true, "json": [{"kind": "circle", "radius": 1}]},
+  {"name": "roster with null element", "type": "Roster", "accept": false, "json": [null]},
+  {"name": "frame with alt", "type": "Frame", "accept": true, "json": {"shape": {"kind": "circle", "radius": 1}, "backdrop": null, "alt": {"kind": "square", "side": 1}}},
+  {"name": "frame with null alt", "type": "Frame", "accept": true, "json": {"shape": {"kind": "circle", "radius": 1}, "backdrop": null, "alt": null}}
 ]

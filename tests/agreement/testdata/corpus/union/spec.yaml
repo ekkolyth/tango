@@ -19,6 +19,9 @@ components:
         - $ref: '#/components/schemas/Square'
       discriminator:
         propertyName: kind
+    Roster:
+      type: array
+      items: { $ref: '#/components/schemas/Shape' }
     Drawing:
       type: object
       required: [shapes]
@@ -27,12 +30,20 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Shape' }
         main: { $ref: '#/components/schemas/Shape' }
+        byName:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/Shape' }
+        named: { $ref: '#/components/schemas/Roster' }
     Frame:
       type: object
       required: [shape, backdrop]
       properties:
         shape: { $ref: '#/components/schemas/Shape' }
         backdrop:
+          oneOf:
+            - $ref: '#/components/schemas/Shape'
+            - type: 'null'
+        alt:
           oneOf:
             - $ref: '#/components/schemas/Shape'
             - type: 'null'

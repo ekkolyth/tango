@@ -32,7 +32,7 @@ components:
         items: { type: string }
     Grid:
       type: object
-      required: [rows, byName]
+      required: [rows, byName, reqNull]
       properties:
         rows:
           type: array
@@ -44,6 +44,24 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: number, format: double }
+        opt:
+          type: array
+          items:
+            type: array
+            items: { type: string }
+        reqNull:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: { type: string }
+        optNull:
+          type: [object, "null"]
+          additionalProperties:
+            type: array
+            items: { type: boolean }
+        names:
+          type: [array, "null"]
+          items: { type: string }
     Item:
       type: object
       required: [n]

@@ -84,12 +84,7 @@ func (v Tags) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("[]"), nil
 	}
-	return func(value []string) ([]byte, error) {
-		if value == nil {
-			return []byte("[]"), nil
-		}
-		return json.Marshal(value)
-	}([]string(v))
+	return json.Marshal([]string(v))
 }
 
 func (v Tags) tangoValidate(path string, issues *[]tango.Issue) {
@@ -142,12 +137,7 @@ func (v Scores) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("{}"), nil
 	}
-	return func(value map[string]float64) ([]byte, error) {
-		if value == nil {
-			return []byte("{}"), nil
-		}
-		return json.Marshal(value)
-	}(map[string]float64(v))
+	return json.Marshal(map[string]float64(v))
 }
 
 func (v Scores) tangoValidate(path string, issues *[]tango.Issue) {
@@ -467,8 +457,12 @@ func (v Groups) Validate() error {
 }
 
 type Grid struct {
-	Rows   [][]int32                     `json:"rows"`
-	ByName map[string]map[string]float64 `json:"byName"`
+	Rows    [][]int32                         `json:"rows"`
+	ByName  map[string]map[string]float64     `json:"byName"`
+	Opt     [][]string                        `json:"opt,omitzero"`
+	ReqNull []map[string]string               `json:"reqNull"`
+	OptNull tango.Nullable[map[string][]bool] `json:"optNull,omitzero"`
+	Names   tango.Nullable[[]string]          `json:"names,omitzero"`
 }
 
 func (v *Grid) UnmarshalJSON(data []byte) error {
@@ -573,6 +567,175 @@ func (v *Grid) UnmarshalJSON(data []byte) error {
 			result.ByName = values0
 		}
 	}
+	{
+		raw, present := fields["opt"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("opt", errors.New("property \"opt\" must not be null"))
+			}
+			{
+				items0, err := tangoArray(raw)
+				if err != nil {
+					return tangoAt("opt", err)
+				}
+				elements0 := make([][]string, len(items0))
+				for index0, item0 := range items0 {
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%d]", "opt", index0), errors.New("must not be null"))
+					}
+					{
+						items1, err := tangoArray(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", "opt", index0), err)
+						}
+						elements1 := make([]string, len(items1))
+						for index1, item1 := range items1 {
+							if tangoIsNull(item1) {
+								return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "opt", index0), index1), errors.New("must not be null"))
+							}
+							{
+								decoded2, err := tangoString(item1)
+								if err != nil {
+									return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%d]", "opt", index0), index1), err)
+								}
+								elements1[index1] = decoded2
+							}
+						}
+						elements0[index0] = elements1
+					}
+				}
+				result.Opt = elements0
+			}
+		}
+	}
+	{
+		raw, present := fields["reqNull"]
+		if !present {
+			return tangoAt("reqNull", errors.New("missing required property \"reqNull\""))
+		}
+		if !tangoIsNull(raw) {
+			{
+				items0, err := tangoArray(raw)
+				if err != nil {
+					return tangoAt("reqNull", err)
+				}
+				elements0 := make([]map[string]string, len(items0))
+				for index0, item0 := range items0 {
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%d]", "reqNull", index0), errors.New("must not be null"))
+					}
+					{
+						entries1, err := tangoObject(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", "reqNull", index0), err)
+						}
+						values1 := make(map[string]string, len(entries1))
+						for _, key1 := range slices.Sorted(maps.Keys(entries1)) {
+							item1 := entries1[key1]
+							if key1 == "__proto__" {
+								return tangoAt(fmt.Sprintf("%s[%d]", "reqNull", index0), errors.New(`key "__proto__" is not allowed`))
+							}
+							if tangoIsNull(item1) {
+								return tangoAt(fmt.Sprintf("%s[%q]", fmt.Sprintf("%s[%d]", "reqNull", index0), key1), errors.New("must not be null"))
+							}
+							var value1 string
+							{
+								decoded2, err := tangoString(item1)
+								if err != nil {
+									return tangoAt(fmt.Sprintf("%s[%q]", fmt.Sprintf("%s[%d]", "reqNull", index0), key1), err)
+								}
+								value1 = decoded2
+							}
+							values1[key1] = value1
+						}
+						elements0[index0] = values1
+					}
+				}
+				result.ReqNull = elements0
+			}
+		}
+	}
+	{
+		raw, present := fields["optNull"]
+		if present {
+			if tangoIsNull(raw) {
+				result.OptNull = tango.NewNullNullable[map[string][]bool]()
+			} else {
+				var value map[string][]bool
+				{
+					entries0, err := tangoObject(raw)
+					if err != nil {
+						return tangoAt("optNull", err)
+					}
+					values0 := make(map[string][]bool, len(entries0))
+					for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+						item0 := entries0[key0]
+						if key0 == "__proto__" {
+							return tangoAt("optNull", errors.New(`key "__proto__" is not allowed`))
+						}
+						if tangoIsNull(item0) {
+							return tangoAt(fmt.Sprintf("%s[%q]", "optNull", key0), errors.New("must not be null"))
+						}
+						var value0 []bool
+						{
+							items1, err := tangoArray(item0)
+							if err != nil {
+								return tangoAt(fmt.Sprintf("%s[%q]", "optNull", key0), err)
+							}
+							elements1 := make([]bool, len(items1))
+							for index1, item1 := range items1 {
+								if tangoIsNull(item1) {
+									return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%q]", "optNull", key0), index1), errors.New("must not be null"))
+								}
+								{
+									decoded2, err := tangoBool(item1)
+									if err != nil {
+										return tangoAt(fmt.Sprintf("%s[%d]", fmt.Sprintf("%s[%q]", "optNull", key0), index1), err)
+									}
+									elements1[index1] = decoded2
+								}
+							}
+							value0 = elements1
+						}
+						values0[key0] = value0
+					}
+					value = values0
+				}
+				result.OptNull = tango.NewNullableWithValue(value)
+			}
+		}
+	}
+	{
+		raw, present := fields["names"]
+		if present {
+			if tangoIsNull(raw) {
+				result.Names = tango.NewNullNullable[[]string]()
+			} else {
+				var value []string
+				{
+					items0, err := tangoArray(raw)
+					if err != nil {
+						return tangoAt("names", err)
+					}
+					elements0 := make([]string, len(items0))
+					for index0, item0 := range items0 {
+						if tangoIsNull(item0) {
+							return tangoAt(fmt.Sprintf("%s[%d]", "names", index0), errors.New("must not be null"))
+						}
+						{
+							decoded1, err := tangoString(item0)
+							if err != nil {
+								return tangoAt(fmt.Sprintf("%s[%d]", "names", index0), err)
+							}
+							elements0[index0] = decoded1
+						}
+					}
+					value = elements0
+				}
+				result.Names = tango.NewNullableWithValue(value)
+			}
+		}
+	}
 	*v = result
 	return nil
 }
@@ -648,6 +811,111 @@ func (v Grid) MarshalJSON() ([]byte, error) {
 		}
 	} else {
 		write("byName", json.RawMessage(encoded))
+	}
+	if v.Opt != nil {
+		if encoded, err := func(value [][]string) ([]byte, error) {
+			if value == nil {
+				return []byte("[]"), nil
+			}
+			parts := make([]json.RawMessage, len(value))
+			for key, item := range value {
+				encoded, err := func(value []string) ([]byte, error) {
+					if value == nil {
+						return []byte("[]"), nil
+					}
+					return json.Marshal(value)
+				}(item)
+				if err != nil {
+					return nil, err
+				}
+				parts[key] = encoded
+			}
+			return json.Marshal(parts)
+		}(v.Opt); err != nil {
+			if failure == nil {
+				failure = tangoAt("opt", err)
+			}
+		} else {
+			write("opt", json.RawMessage(encoded))
+		}
+	}
+	if v.ReqNull == nil {
+		write("reqNull", nil)
+	} else {
+		if encoded, err := func(value []map[string]string) ([]byte, error) {
+			if value == nil {
+				return []byte("[]"), nil
+			}
+			parts := make([]json.RawMessage, len(value))
+			for key, item := range value {
+				encoded, err := func(value map[string]string) ([]byte, error) {
+					if value == nil {
+						return []byte("{}"), nil
+					}
+					return json.Marshal(value)
+				}(item)
+				if err != nil {
+					return nil, err
+				}
+				parts[key] = encoded
+			}
+			return json.Marshal(parts)
+		}(v.ReqNull); err != nil {
+			if failure == nil {
+				failure = tangoAt("reqNull", err)
+			}
+		} else {
+			write("reqNull", json.RawMessage(encoded))
+		}
+	}
+	if v.OptNull.IsSpecified() {
+		if inner, present := v.OptNull.Get(); present {
+			if encoded, err := func(value map[string][]bool) ([]byte, error) {
+				if value == nil {
+					return []byte("{}"), nil
+				}
+				parts := make(map[string]json.RawMessage, len(value))
+				for key, item := range value {
+					encoded, err := func(value []bool) ([]byte, error) {
+						if value == nil {
+							return []byte("[]"), nil
+						}
+						return json.Marshal(value)
+					}(item)
+					if err != nil {
+						return nil, err
+					}
+					parts[key] = encoded
+				}
+				return json.Marshal(parts)
+			}(inner); err != nil {
+				if failure == nil {
+					failure = tangoAt("optNull", err)
+				}
+			} else {
+				write("optNull", json.RawMessage(encoded))
+			}
+		} else {
+			write("optNull", nil)
+		}
+	}
+	if v.Names.IsSpecified() {
+		if inner, present := v.Names.Get(); present {
+			if encoded, err := func(value []string) ([]byte, error) {
+				if value == nil {
+					return []byte("[]"), nil
+				}
+				return json.Marshal(value)
+			}(inner); err != nil {
+				if failure == nil {
+					failure = tangoAt("names", err)
+				}
+			} else {
+				write("names", json.RawMessage(encoded))
+			}
+		} else {
+			write("names", nil)
+		}
 	}
 	if failure != nil {
 		return nil, failure
@@ -774,12 +1042,7 @@ func (v Dict) MarshalJSON() ([]byte, error) {
 	if v == nil {
 		return []byte("{}"), nil
 	}
-	return func(value map[string]Item) ([]byte, error) {
-		if value == nil {
-			return []byte("{}"), nil
-		}
-		return json.Marshal(value)
-	}(map[string]Item(v))
+	return json.Marshal(map[string]Item(v))
 }
 
 func (v Dict) tangoValidate(path string, issues *[]tango.Issue) {
@@ -955,6 +1218,16 @@ func tangoString(raw json.RawMessage) (string, error) {
 		return "", err
 	}
 	return text, nil
+}
+
+func tangoBool(raw json.RawMessage) (bool, error) {
+	switch string(bytes.TrimSpace(raw)) {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, errors.New("expected a boolean")
 }
 
 func tangoInt32(raw json.RawMessage) (int32, error) {

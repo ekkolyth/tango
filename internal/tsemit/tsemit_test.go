@@ -103,7 +103,7 @@ func TestEmitStringMapHelperOnlyWhenTheSpecHasAMap(t *testing.T) {
 	if strings.Contains(withMap, "z.record(z.string(), Item") {
 		t.Error("a map bypasses the stringMap helper")
 	}
-	without := emitString(t, readCorpus(t, "union"))
+	without := emitString(t, readCorpus(t, "rules"))
 	if strings.Contains(without, "stringMap") {
 		t.Error("source has the stringMap helper without a map")
 	}

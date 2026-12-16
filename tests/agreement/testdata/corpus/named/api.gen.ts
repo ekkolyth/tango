@@ -55,6 +55,10 @@ export type Groups = z.output<typeof groupsSchema>
 export const gridSchema = z.object({
   rows: z.array(z.array(z.int32())),
   byName: stringMap(stringMap(z.float64())),
+  opt: z.array(z.array(z.string())).optional(),
+  reqNull: z.array(stringMap(z.string())).nullable(),
+  optNull: stringMap(z.array(z.boolean())).nullish(),
+  names: z.array(z.string()).nullish(),
 })
 export type Grid = z.output<typeof gridSchema>
 

@@ -32,3 +32,13 @@ components:
           type: object
           additionalProperties: { type: integer, format: int32 }
         address: { $ref: '#/components/schemas/Address' }
+    Labelled:
+      type: object
+      required: [labels]
+      properties:
+        labels:
+          type: [array, "null"]
+          items: { type: string }
+        aliases:
+          type: [array, "null"]
+          items: { type: string }

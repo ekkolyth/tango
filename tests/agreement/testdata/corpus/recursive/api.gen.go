@@ -628,9 +628,8 @@ func tangoArray(data []byte) ([]json.RawMessage, error) {
 	return items, nil
 }
 
-// tangoDepth is how deeply data nests: a scalar is 0, an object or array is 1
-// plus its deepest member, and an empty one is 1. It scans the bytes once,
-// skipping strings, and builds nothing.
+// a scalar is 0, an object or array is 1 plus its deepest member, an empty one is 1
+// scans the bytes once, skipping strings, and builds nothing
 func tangoDepth(data []byte) int {
 	depth, deepest := 0, 0
 	inString, escaped := false, false

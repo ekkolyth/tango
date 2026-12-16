@@ -11,8 +11,7 @@ import (
 	"github.com/ekkolyth/tango/internal/wire"
 )
 
-// validateMethods writes the tangoValidate method that checks the value rules
-// of a declared type, and the Validate method that wraps its issues.
+// tangoValidate checks the value rules; Validate wraps its issues
 func (e *emitter) validateMethods(decl model.Decl) error {
 	var checks bytes.Buffer
 	if err := e.validateDecl(&checks, decl); err != nil {
@@ -65,9 +64,7 @@ func (e *emitter) validateEnum(out *bytes.Buffer, enum model.Enum) {
 	out.WriteString("}\n")
 }
 
-// validateField checks one struct field, reaching through the pointer or
-// Nullable that holds an optional or nullable value and skipping it when
-// there is none.
+// reaches through the pointer or Nullable holding an optional or nullable value, skipping it when there is none
 func (e *emitter) validateField(out *bytes.Buffer, field model.Field) error {
 	access := "v." + naming.GoField(field.Name)
 	var checks bytes.Buffer
@@ -110,9 +107,7 @@ func wrapChecks(checks bytes.Buffer, opening string) bytes.Buffer {
 	return wrapped
 }
 
-// validateValue writes the checks for the Go value access of type t, and
-// nothing when t has no rules. path is a Go expression for the issue path;
-// depth keeps the names of nested loop variables apart.
+// writes nothing when t has no rules; path is a Go expression for the issue path; depth keeps nested loop variable names apart
 func (e *emitter) validateValue(out *bytes.Buffer, t model.Type, access, path string, depth int) error {
 	switch typed := t.(type) {
 	case model.Primitive:
@@ -174,8 +169,7 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 	return nil
 }
 
-// validateMap visits the values in sorted key order so issues come out the
-// same on every run.
+// sorted key order so issues come out the same on every run
 func (e *emitter) validateMap(out *bytes.Buffer, mapType model.Map, access, path string, depth int) error {
 	elements, err := e.validateElements(mapType.Value, depth)
 	if err != nil || elements.Len() == 0 {
@@ -188,8 +182,7 @@ func (e *emitter) validateMap(out *bytes.Buffer, mapType model.Map, access, path
 	return nil
 }
 
-// validateElements writes the checks for one element of an array or map,
-// named item<depth> with its path in elementPath<depth>.
+// one element of an array or map, named item<depth> with its path in elementPath<depth>
 func (e *emitter) validateElements(elem model.Type, depth int) (bytes.Buffer, error) {
 	var elements bytes.Buffer
 	err := e.validateValue(&elements, elem, fmt.Sprintf("item%d", depth), fmt.Sprintf("elementPath%d", depth), depth+1)
@@ -251,9 +244,7 @@ func (e *emitter) appendIssue(out *bytes.Buffer, path, message string) {
 	fmt.Fprintf(out, "*issues = append(*issues, tango.Issue{Path: %s, Message: %s})\n", path, strconv.Quote(message))
 }
 
-// patternVar registers a pattern and returns the package-level variable that
-// holds its compiled form. The (?s) flag makes . match line breaks as the
-// JavaScript s flag does.
+// registers the pattern; (?s) makes . match line breaks as the JavaScript s flag does
 func (e *emitter) patternVar(pattern string) string {
 	e.use("regexp")
 	e.patterns = append(e.patterns, pattern)

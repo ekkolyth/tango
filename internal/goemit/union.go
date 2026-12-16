@@ -8,8 +8,7 @@ import (
 	"github.com/ekkolyth/tango/internal/naming"
 )
 
-// union writes the marker interface, each variant's marker method, and the
-// decoder that picks a variant by its discriminator.
+// marker interface, each variant's marker method, and the decoder that picks a variant by discriminator
 func (e *emitter) union(decl model.Decl, union model.Union) error {
 	e.useHelper("tangoObject")
 	e.useHelper("tangoString")
@@ -42,7 +41,6 @@ func (e *emitter) union(decl model.Decl, union model.Union) error {
 	return nil
 }
 
-// unionDecl returns the union a Ref names.
 func (e *emitter) unionDecl(t model.Type) (model.Decl, bool) {
 	ref, isRef := t.(model.Ref)
 	if !isRef {
@@ -56,7 +54,7 @@ func (e *emitter) unionDecl(t model.Type) (model.Decl, bool) {
 	return decl, isUnion
 }
 
-// literalDecode requires a Literal property to be present and equal.
+// the property must be present and equal
 func (e *emitter) literalDecode(field model.Field, literal model.Literal) {
 	e.useHelper("tangoAt")
 	e.useHelper("tangoString")

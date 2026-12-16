@@ -6,8 +6,7 @@ import (
 	"github.com/ekkolyth/tango/internal/model"
 )
 
-// nilable reports whether the Go type for t already has a nil value that can
-// stand for "absent" or "null", so a field of it needs no pointer.
+// the Go type already has a nil value that can stand for "absent" or "null", so no pointer
 func nilable(spec *model.Spec, t model.Type) bool {
 	switch typed := t.(type) {
 	case model.Array, model.Map:
@@ -25,7 +24,7 @@ func nilable(spec *model.Spec, t model.Type) bool {
 	return false
 }
 
-// typeExpr returns the Go type expression for t and records the imports it needs.
+// records the imports it needs
 func (e *emitter) typeExpr(t model.Type) (string, error) {
 	switch typed := t.(type) {
 	case model.Primitive:
@@ -68,7 +67,6 @@ func (e *emitter) primitiveExpr(kind model.PrimitiveKind) string {
 	return "string"
 }
 
-// fieldWrap says how a field's Go type holds optional and nullable.
 type fieldWrap int
 
 const (
@@ -91,8 +89,7 @@ func (e *emitter) fieldWrap(field model.Field) fieldWrap {
 	return wrapNullable
 }
 
-// fieldType returns the Go type and json tag options for a field, following
-// the wrapping table: optional and nullable decide pointer, Nullable, omitzero.
+// follows the wrapping table: optional and nullable decide pointer, Nullable, omitzero
 func (e *emitter) fieldType(field model.Field) (goType, options string, err error) {
 	base, err := e.typeExpr(field.Type)
 	if err != nil {

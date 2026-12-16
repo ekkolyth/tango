@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 
 	"github.com/ekkolyth/tango"
@@ -213,9 +215,92 @@ func UnmarshalShape(data []byte) (Shape, error) {
 	return nil, tangoAt("kind", fmt.Errorf("unknown %s %q", "kind", tag))
 }
 
+type Roster []Shape
+
+func (v *Roster) UnmarshalJSON(data []byte) error {
+	var value []Shape
+	{
+		items0, err := tangoArray(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		elements0 := make([]Shape, len(items0))
+		for index0, item0 := range items0 {
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%d]", "", index0), errors.New("must not be null"))
+			}
+			{
+				decoded1, err := UnmarshalShape(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%d]", "", index0), err)
+				}
+				elements0[index0] = decoded1
+			}
+		}
+		value = elements0
+	}
+	*v = Roster(value)
+	return nil
+}
+
+func (v Roster) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("[]"), nil
+	}
+	return func(value []Shape) ([]byte, error) {
+		if value == nil {
+			return []byte("[]"), nil
+		}
+		parts := make([]json.RawMessage, len(value))
+		for key, item := range value {
+			if tangoIsNil(item) {
+				return nil, tangoAt(fmt.Sprintf("[%d]", key), errors.New("must not be nil"))
+			}
+			encoded, err := json.Marshal(item)
+			if err != nil {
+				return nil, tangoAt(fmt.Sprintf("[%d]", key), err)
+			}
+			parts[key] = encoded
+		}
+		return json.Marshal(parts)
+	}([]Shape(v))
+}
+
+func (v Roster) tangoValidate(path string, issues *[]tango.Issue) {
+	value := []Shape(v)
+	for index0, item0 := range value {
+		elementPath0 := fmt.Sprintf("%s[%d]", path, index0)
+		switch variant1 := item0.(type) {
+		case Circle:
+			variant1.tangoValidate(elementPath0, issues)
+		case *Circle:
+			if variant1 != nil {
+				variant1.tangoValidate(elementPath0, issues)
+			}
+		case Square:
+			variant1.tangoValidate(elementPath0, issues)
+		case *Square:
+			if variant1 != nil {
+				variant1.tangoValidate(elementPath0, issues)
+			}
+		}
+	}
+}
+
+func (v Roster) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 type Drawing struct {
-	Shapes []Shape `json:"shapes"`
-	Main   Shape   `json:"main,omitzero"`
+	Shapes []Shape          `json:"shapes"`
+	Main   Shape            `json:"main,omitzero"`
+	ByName map[string]Shape `json:"byName,omitzero"`
+	Named  Roster           `json:"named,omitzero"`
 }
 
 func (v *Drawing) UnmarshalJSON(data []byte) error {
@@ -265,6 +350,51 @@ func (v *Drawing) UnmarshalJSON(data []byte) error {
 					return tangoAt("main", err)
 				}
 				result.Main = decoded0
+			}
+		}
+	}
+	{
+		raw, present := fields["byName"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("byName", errors.New("property \"byName\" must not be null"))
+			}
+			{
+				entries0, err := tangoObject(raw)
+				if err != nil {
+					return tangoAt("byName", err)
+				}
+				values0 := make(map[string]Shape, len(entries0))
+				for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+					item0 := entries0[key0]
+					if key0 == "__proto__" {
+						return tangoAt("byName", errors.New(`key "__proto__" is not allowed`))
+					}
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New("must not be null"))
+					}
+					var value0 Shape
+					{
+						decoded1, err := UnmarshalShape(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), err)
+						}
+						value0 = decoded1
+					}
+					values0[key0] = value0
+				}
+				result.ByName = values0
+			}
+		}
+	}
+	{
+		raw, present := fields["named"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("named", errors.New("property \"named\" must not be null"))
+			}
+			if err := result.Named.UnmarshalJSON(raw); err != nil {
+				return tangoAt("named", err)
 			}
 		}
 	}
@@ -320,6 +450,35 @@ func (v Drawing) MarshalJSON() ([]byte, error) {
 	if !tangoIsNil(v.Main) {
 		write("main", v.Main)
 	}
+	if v.ByName != nil {
+		if encoded, err := func(value map[string]Shape) ([]byte, error) {
+			if value == nil {
+				return []byte("{}"), nil
+			}
+			parts := make(map[string]json.RawMessage, len(value))
+			for _, key := range slices.Sorted(maps.Keys(value)) {
+				item := value[key]
+				if tangoIsNil(item) {
+					return nil, tangoAt(fmt.Sprintf("[%q]", key), errors.New("must not be nil"))
+				}
+				encoded, err := json.Marshal(item)
+				if err != nil {
+					return nil, tangoAt(fmt.Sprintf("[%q]", key), err)
+				}
+				parts[key] = encoded
+			}
+			return json.Marshal(parts)
+		}(v.ByName); err != nil {
+			if failure == nil {
+				failure = tangoAt("byName", err)
+			}
+		} else {
+			write("byName", json.RawMessage(encoded))
+		}
+	}
+	if v.Named != nil {
+		write("named", v.Named)
+	}
 	if failure != nil {
 		return nil, failure
 	}
@@ -367,6 +526,35 @@ func (v Drawing) tangoValidate(path string, issues *[]tango.Issue) {
 			}
 		}
 	}
+	{
+		fieldPath := tangoJoin(path, "byName")
+		if v.ByName != nil {
+			for _, key0 := range slices.Sorted(maps.Keys(v.ByName)) {
+				item0 := v.ByName[key0]
+				elementPath0 := fmt.Sprintf("%s[%q]", fieldPath, key0)
+				switch variant1 := item0.(type) {
+				case Circle:
+					variant1.tangoValidate(elementPath0, issues)
+				case *Circle:
+					if variant1 != nil {
+						variant1.tangoValidate(elementPath0, issues)
+					}
+				case Square:
+					variant1.tangoValidate(elementPath0, issues)
+				case *Square:
+					if variant1 != nil {
+						variant1.tangoValidate(elementPath0, issues)
+					}
+				}
+			}
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "named")
+		if v.Named != nil {
+			v.Named.tangoValidate(fieldPath, issues)
+		}
+	}
 }
 
 func (v Drawing) Validate() error {
@@ -379,8 +567,9 @@ func (v Drawing) Validate() error {
 }
 
 type Frame struct {
-	Shape    Shape `json:"shape"`
-	Backdrop Shape `json:"backdrop"`
+	Shape    Shape                 `json:"shape"`
+	Backdrop Shape                 `json:"backdrop"`
+	Alt      tango.Nullable[Shape] `json:"alt,omitzero"`
 }
 
 func (v *Frame) UnmarshalJSON(data []byte) error {
@@ -417,6 +606,24 @@ func (v *Frame) UnmarshalJSON(data []byte) error {
 					return tangoAt("backdrop", err)
 				}
 				result.Backdrop = decoded0
+			}
+		}
+	}
+	{
+		raw, present := fields["alt"]
+		if present {
+			if tangoIsNull(raw) {
+				result.Alt = tango.NewNullNullable[Shape]()
+			} else {
+				var value Shape
+				{
+					decoded0, err := UnmarshalShape(raw)
+					if err != nil {
+						return tangoAt("alt", err)
+					}
+					value = decoded0
+				}
+				result.Alt = tango.NewNullableWithValue(value)
 			}
 		}
 	}
@@ -458,6 +665,19 @@ func (v Frame) MarshalJSON() ([]byte, error) {
 	} else {
 		write("backdrop", v.Backdrop)
 	}
+	if v.Alt.IsSpecified() {
+		if inner, present := v.Alt.Get(); present {
+			if tangoIsNil(inner) {
+				if failure == nil {
+					failure = tangoAt("alt", errors.New("must not be nil"))
+				}
+			} else {
+				write("alt", inner)
+			}
+		} else {
+			write("alt", nil)
+		}
+	}
 	if failure != nil {
 		return nil, failure
 	}
@@ -487,6 +707,25 @@ func (v Frame) tangoValidate(path string, issues *[]tango.Issue) {
 		fieldPath := tangoJoin(path, "backdrop")
 		if v.Backdrop != nil {
 			switch variant0 := v.Backdrop.(type) {
+			case Circle:
+				variant0.tangoValidate(fieldPath, issues)
+			case *Circle:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
+			case Square:
+				variant0.tangoValidate(fieldPath, issues)
+			case *Square:
+				if variant0 != nil {
+					variant0.tangoValidate(fieldPath, issues)
+				}
+			}
+		}
+	}
+	{
+		fieldPath := tangoJoin(path, "alt")
+		if fieldValue, present := v.Alt.Get(); present {
+			switch variant0 := fieldValue.(type) {
 			case Circle:
 				variant0.tangoValidate(fieldPath, issues)
 			case *Circle:

@@ -443,6 +443,144 @@ func (v User) Validate() error {
 	return &tango.ValidationError{Issues: issues}
 }
 
+type Labelled struct {
+	Labels  []string                 `json:"labels"`
+	Aliases tango.Nullable[[]string] `json:"aliases,omitzero"`
+}
+
+func (v *Labelled) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Labelled
+	{
+		raw, present := fields["labels"]
+		if !present {
+			return tangoAt("labels", errors.New("missing required property \"labels\""))
+		}
+		if !tangoIsNull(raw) {
+			{
+				items0, err := tangoArray(raw)
+				if err != nil {
+					return tangoAt("labels", err)
+				}
+				elements0 := make([]string, len(items0))
+				for index0, item0 := range items0 {
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%d]", "labels", index0), errors.New("must not be null"))
+					}
+					{
+						decoded1, err := tangoString(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", "labels", index0), err)
+						}
+						elements0[index0] = decoded1
+					}
+				}
+				result.Labels = elements0
+			}
+		}
+	}
+	{
+		raw, present := fields["aliases"]
+		if present {
+			if tangoIsNull(raw) {
+				result.Aliases = tango.NewNullNullable[[]string]()
+			} else {
+				var value []string
+				{
+					items0, err := tangoArray(raw)
+					if err != nil {
+						return tangoAt("aliases", err)
+					}
+					elements0 := make([]string, len(items0))
+					for index0, item0 := range items0 {
+						if tangoIsNull(item0) {
+							return tangoAt(fmt.Sprintf("%s[%d]", "aliases", index0), errors.New("must not be null"))
+						}
+						{
+							decoded1, err := tangoString(item0)
+							if err != nil {
+								return tangoAt(fmt.Sprintf("%s[%d]", "aliases", index0), err)
+							}
+							elements0[index0] = decoded1
+						}
+					}
+					value = elements0
+				}
+				result.Aliases = tango.NewNullableWithValue(value)
+			}
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Labelled) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	if v.Labels == nil {
+		write("labels", nil)
+	} else {
+		write("labels", v.Labels)
+	}
+	if v.Aliases.IsSpecified() {
+		if inner, present := v.Aliases.Get(); present {
+			if encoded, err := func(value []string) ([]byte, error) {
+				if value == nil {
+					return []byte("[]"), nil
+				}
+				return json.Marshal(value)
+			}(inner); err != nil {
+				if failure == nil {
+					failure = tangoAt("aliases", err)
+				}
+			} else {
+				write("aliases", json.RawMessage(encoded))
+			}
+		} else {
+			write("aliases", nil)
+		}
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
+func (v Labelled) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Labelled) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
