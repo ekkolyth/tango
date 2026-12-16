@@ -73,6 +73,8 @@ func TestSpecContainsTemporal(t *testing.T) {
 		}}},
 		Decl{Name: "Dates", Type: Array{Elem: Primitive{Kind: Date}}},
 		Decl{Name: "ByTime", Type: Map{Value: Ref{Name: "User"}}},
+		Decl{Name: "Event", Type: Object{Fields: []Field{{Name: "at", Type: Primitive{Kind: DateTime}}}}},
+		Decl{Name: "Occurrence", Type: Union{Discriminator: "kind", Variants: []Ref{{Name: "Event"}}}},
 	)
 
 	tests := []struct {
@@ -85,6 +87,8 @@ func TestSpecContainsTemporal(t *testing.T) {
 		{name: "self-referencing object", input: Ref{Name: "Node"}, expected: false},
 		{name: "array of dates", input: Ref{Name: "Dates"}, expected: true},
 		{name: "map to a temporal ref", input: Ref{Name: "ByTime"}, expected: true},
+		{name: "union of a variant holding a date-time", input: Ref{Name: "Occurrence"}, expected: true},
+		{name: "union of a variant without one", input: Ref{Name: "Shape"}, expected: false},
 		{name: "missing declaration", input: Ref{Name: "Nope"}, expected: false},
 		{name: "plain string", input: Primitive{Kind: String}, expected: false},
 		{name: "uuid", input: Primitive{Kind: UUID}, expected: false},

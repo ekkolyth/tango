@@ -26,7 +26,6 @@ var (
 	enumValue     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 )
 
-// allowedKeys lists, per primitive type, the keys the reader accepts.
 var allowedKeys = map[string]map[string]bool{
 	"string":  {"type": true, "description": true, "format": true, "minLength": true, "maxLength": true, "pattern": true},
 	"boolean": {"type": true, "description": true},
@@ -34,8 +33,7 @@ var allowedKeys = map[string]map[string]bool{
 	"number":  {"type": true, "description": true, "format": true, "minimum": true, "maximum": true, "exclusiveMinimum": true, "exclusiveMaximum": true},
 }
 
-// dialectKeys are the keys some kind accepts, so that finding one on the wrong
-// kind reads "not allowed on" rather than "not part of the dialect".
+// keys some kind accepts, so one on the wrong kind reads "not allowed on", not "not part of the dialect"
 var dialectKeys = map[string]bool{
 	"format": true, "minLength": true, "maxLength": true, "pattern": true,
 	"minimum": true, "maximum": true, "exclusiveMinimum": true, "exclusiveMaximum": true,
@@ -53,7 +51,6 @@ var compositeMessages = map[string]string{
 	"else":  `"else" is not supported`,
 }
 
-// arrayKeys, objectKeys and mapKeys are the keys each composite type accepts.
 var (
 	arrayKeys  = map[string]bool{"type": true, "description": true, "items": true, "minItems": true, "maxItems": true}
 	objectKeys = map[string]bool{"type": true, "description": true, "properties": true, "required": true}
@@ -86,9 +83,7 @@ func positionOf(node *yaml.Node) model.Pos {
 	return model.Pos{Line: node.Line, Col: node.Column}
 }
 
-// readSchema returns the schema's type, description, and whether it was
-// written in a nullable form. A schema that produced any diagnostic comes
-// back as model.Invalid.
+// nullable when written in a nullable form; any diagnostic makes the type model.Invalid
 func (r *reader) readSchema(node *yaml.Node, where position) schemaResult {
 	if node.Kind != yaml.MappingNode {
 		r.add(node, "schema must be a mapping")
@@ -104,8 +99,7 @@ func (r *reader) readSchema(node *yaml.Node, where position) schemaResult {
 	return result
 }
 
-// schemaEntries returns the mapping's pairs in order, leaving out repeats of a
-// key that checkDuplicateKeys has already reported.
+// pairs in order, minus repeats checkDuplicateKeys already reported
 func (r *reader) schemaEntries(node *yaml.Node) []entry {
 	r.checkDuplicateKeys(node)
 	var entries []entry
@@ -163,8 +157,7 @@ func (r *reader) readKind(node *yaml.Node, entries []entry, where position) sche
 	return schemaResult{schemaType: schemaType, doc: doc, nullable: nullable}
 }
 
-// refuseComposites reports every keyword that combines schemas in a way the
-// dialect leaves out, and says whether it found any.
+// true when any schema-combining keyword was found
 func (r *reader) refuseComposites(entries []entry) bool {
 	found := false
 	for _, current := range entries {
@@ -176,8 +169,7 @@ func (r *reader) refuseComposites(entries []entry) bool {
 	return found
 }
 
-// readTypeNode returns the scalar naming the type. For the [T, "null"] list
-// form it returns T's node and nullable true, which only an object field may use.
+// [T, "null"] gives T's node and nullable true, which only an object field may use
 func (r *reader) readTypeNode(value *yaml.Node, where position) (typeNode *yaml.Node, nullable, ok bool) {
 	switch value.Kind {
 	case yaml.ScalarNode:
@@ -198,8 +190,7 @@ func (r *reader) readTypeNode(value *yaml.Node, where position) (typeNode *yaml.
 	return nil, false, false
 }
 
-// nullableTypeName returns T from a two-entry list holding T and "null" in
-// either order, or nil for any other list.
+// T from a two-entry list of T and "null" in either order, else nil
 func nullableTypeName(list *yaml.Node) *yaml.Node {
 	if len(list.Content) != 2 {
 		return nil
@@ -273,8 +264,7 @@ func (r *reader) readEnumValues(list *yaml.Node) []string {
 	return values
 }
 
-// spelling shows a scalar the way the spec wrote it: strings quoted, other
-// scalars bare.
+// strings quoted, other scalars bare, as the spec wrote them
 func spelling(node *yaml.Node) string {
 	switch {
 	case node.Kind != yaml.ScalarNode:
@@ -385,7 +375,7 @@ func (r *reader) readObject(entries []entry, propertiesEntry entry) (model.Type,
 	}
 
 	fields := r.readFields(propertiesEntry.value)
-	if requiredEntry, ok := lookup(entries, "required"); ok {
+	if requiredEntry, ok := lookup(entries, "required"); ok && propertiesEntry.value.Kind == yaml.MappingNode {
 		r.markRequired(requiredEntry.value, fields)
 	}
 	return model.Object{Fields: fields}, doc
@@ -443,8 +433,7 @@ func (r *reader) markRequired(list *yaml.Node, fields []model.Field) {
 	}
 }
 
-// parseRef returns the declaration name a "#/components/schemas/<Name>"
-// reference points at.
+// name from "#/components/schemas/<Name>"
 func (r *reader) parseRef(value *yaml.Node) (string, bool) {
 	if value.Kind == yaml.ScalarNode {
 		if match := schemaRef.FindStringSubmatch(value.Value); match != nil {
@@ -539,7 +528,7 @@ func (r *reader) readNullableRef(oneOfEntry entry, refNode *yaml.Node, doc strin
 	}
 }
 
-// loneRef returns the $ref value of a mapping whose only key is $ref.
+// value of a mapping whose only key is $ref
 func loneRef(node *yaml.Node) *yaml.Node {
 	if node.Kind != yaml.MappingNode || len(node.Content) != 2 || node.Content[0].Value != "$ref" {
 		return nil
@@ -554,8 +543,7 @@ func isNullSchema(node *yaml.Node) bool {
 	return node.Content[1].Kind == yaml.ScalarNode && node.Content[1].Value == "null"
 }
 
-// nullableRefNode returns the $ref value when list is exactly one lone $ref
-// and {type: "null"}, in either order.
+// $ref value of exactly one lone $ref and {type: "null"}, either order
 func nullableRefNode(list *yaml.Node) *yaml.Node {
 	if len(list.Content) != 2 {
 		return nil
@@ -613,7 +601,7 @@ func (r *reader) readMapping(node *yaml.Node) map[string]string {
 	return mapping
 }
 
-// refuseBeside reports a key sitting next to a keyword that allows no others.
+// key next to a keyword that allows no others
 func (r *reader) refuseBeside(key *yaml.Node, keyword string) {
 	if key.Value == "nullable" {
 		r.refuseKey(key, "")
@@ -669,9 +657,7 @@ func (r *reader) readPrimitive(node *yaml.Node, entries []entry, typeName string
 	return primitive, doc
 }
 
-// primitiveKind reports a missing or unsupported format at the node it is
-// about. After a refusal the returned kind is meaningless: the schema becomes
-// model.Invalid.
+// after a refusal the kind is meaningless: the schema becomes model.Invalid
 func (r *reader) primitiveKind(typeName string, typeNode *yaml.Node, entries []entry) model.PrimitiveKind {
 	if typeName == "boolean" {
 		return model.Boolean
@@ -708,16 +694,20 @@ func (r *reader) refuseKey(key *yaml.Node, typeName string) {
 }
 
 func (r *reader) readDescription(current entry) string {
-	if current.value.Kind != yaml.ScalarNode {
+	if current.value.Kind != yaml.ScalarNode || current.value.Tag != "!!str" {
 		r.add(current.value, `"description" must be a string`)
 		return ""
 	}
 	return current.value.Value
 }
 
+func isQuoted(node *yaml.Node) bool {
+	return node.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) != 0
+}
+
 func (r *reader) readCount(current entry) *int {
 	node := current.value
-	if node.Kind == yaml.ScalarNode && node.Tag == "!!int" && countLiteral.MatchString(node.Value) {
+	if node.Kind == yaml.ScalarNode && node.Tag == "!!int" && !isQuoted(node) && countLiteral.MatchString(node.Value) {
 		if count, err := strconv.Atoi(node.Value); err == nil {
 			return &count
 		}
@@ -729,7 +719,7 @@ func (r *reader) readCount(current entry) *int {
 func (r *reader) readNumber(current entry) *model.Number {
 	node := current.value
 	isNumeric := node.Tag == "!!int" || node.Tag == "!!float"
-	if node.Kind != yaml.ScalarNode || !isNumeric || !numberLiteral.MatchString(node.Value) {
+	if node.Kind != yaml.ScalarNode || !isNumeric || isQuoted(node) || !numberLiteral.MatchString(node.Value) {
 		r.add(node, "%q must be a number", current.key.Value)
 		return nil
 	}

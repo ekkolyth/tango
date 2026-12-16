@@ -81,6 +81,10 @@ func (r *reader) readDocument(top *yaml.Node, spec *model.Spec) {
 	r.checkDuplicateKeys(components)
 
 	schemas := mappingValue(components, "schemas")
+	if schemas != nil && (schemas.Anchor != "" || schemas.Kind == yaml.AliasNode) {
+		r.add(schemas, "YAML anchors and aliases are not supported")
+		return
+	}
 	if schemas == nil || schemas.Kind != yaml.MappingNode {
 		r.add(nodeOr(schemas, components), `missing "components.schemas"; there is nothing to generate`)
 		return
@@ -118,8 +122,7 @@ func (r *reader) readDeclarations(schemas *yaml.Node, spec *model.Spec) {
 	}
 }
 
-// checkDuplicateKeys reports every repeated scalar key in mapping at the
-// repeat, and says whether it found any. yaml.Node loading keeps duplicates.
+// true when any repeated scalar key was reported at its repeat; yaml.Node loading keeps duplicates
 func (r *reader) checkDuplicateKeys(mapping *yaml.Node) bool {
 	found := false
 	seen := map[string]bool{}

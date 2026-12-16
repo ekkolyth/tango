@@ -24,7 +24,7 @@ func schemaDoc(body string) string {
 	return schemasHeader + "    T: " + body + "\n"
 }
 
-// locate returns the 1-based line and column of the skip-th occurrence of marker.
+// 1-based line and column of the skip-th occurrence of marker
 func locate(t *testing.T, source, marker string, skip int) (int, int) {
 	t.Helper()
 	offset := 0
@@ -279,14 +279,18 @@ func TestReadRefusals(t *testing.T) {
 		{name: "negative minLength", source: schemaDoc(`{type: string, minLength: -1}`), marker: "-1", skip: 0, expected: `"minLength" must be a non-negative integer`},
 		{name: "fractional minLength", source: schemaDoc(`{type: string, minLength: 1.5}`), marker: "1.5", skip: 0, expected: `"minLength" must be a non-negative integer`},
 		{name: "quoted minLength", source: schemaDoc(`{type: string, minLength: "3"}`), marker: `"3"`, skip: 0, expected: `"minLength" must be a non-negative integer`},
+		{name: "tagged quoted minLength", source: schemaDoc(`{type: string, minLength: !!int "3"}`), marker: "!!int", skip: 0, expected: `"minLength" must be a non-negative integer`},
 		{
 			name: "overflowing maxLength", source: schemaDoc(`{type: string, maxLength: 99999999999999999999}`), marker: "99999999999999999999", skip: 0,
 			expected: `"maxLength" must be a non-negative integer`,
 		},
 		{name: "pattern not a string", source: schemaDoc(`{type: string, pattern: 5}`), marker: "5", skip: 0, expected: `"pattern" must be a string`},
 		{name: "description not a string", source: schemaDoc(`{type: string, description: [a]}`), marker: "[a]", skip: 0, expected: `"description" must be a string`},
+		{name: "null description", source: schemaDoc(`{type: string, description: ~}`), marker: "~", skip: 0, expected: `"description" must be a string`},
+		{name: "integer description", source: schemaDoc(`{type: string, description: 5}`), marker: "5", skip: 0, expected: `"description" must be a string`},
 		{name: "word minimum", source: schemaDoc(`{type: integer, format: int32, minimum: abc}`), marker: "abc", skip: 0, expected: `"minimum" must be a number`},
 		{name: "quoted minimum", source: schemaDoc(`{type: integer, format: int32, minimum: "5"}`), marker: `"5"`, skip: 0, expected: `"minimum" must be a number`},
+		{name: "tagged quoted minimum", source: schemaDoc(`{type: number, format: double, minimum: !!float "1.5"}`), marker: "!!float", skip: 0, expected: `"minimum" must be a number`},
 		{name: "infinite minimum", source: schemaDoc(`{type: number, format: double, minimum: .inf}`), marker: ".inf", skip: 0, expected: `"minimum" must be a number`},
 		{name: "hex minimum", source: schemaDoc(`{type: integer, format: int32, minimum: 0x1F}`), marker: "0x1F", skip: 0, expected: `"minimum" must be a number`},
 		{name: "underscored minimum", source: schemaDoc(`{type: integer, format: int32, minimum: 1_000}`), marker: "1_000", skip: 0, expected: `"minimum" must be a number`},
@@ -317,6 +321,14 @@ func TestReadRefusals(t *testing.T) {
 		},
 		{
 			name: "alias", source: schemasHeader + "    A: {type: string, description: &d x}\n    B: {type: string, description: *d}\n", marker: "&d", skip: 0,
+			expected: "YAML anchors and aliases are not supported",
+		},
+		{
+			name: "anchor on schemas", source: "openapi: 3.1.0\ncomponents:\n  schemas: &s\n    A: {type: string}\n", marker: "&s", skip: 0,
+			expected: "YAML anchors and aliases are not supported",
+		},
+		{
+			name: "alias for schemas", source: "openapi: 3.1.0\nshared: &s\n  A: {type: string}\ncomponents:\n  schemas: *s\n", marker: "*s", skip: 0,
 			expected: "YAML anchors and aliases are not supported",
 		},
 	}
@@ -370,6 +382,12 @@ func TestReadReportsEveryProblemInOneSchema(t *testing.T) {
 	_, diagnostics := read(t, schemaDoc(`{type: string, title: x, minLength: -1}`))
 	if len(diagnostics) != 2 {
 		t.Fatalf("diagnostics = %v, expected two", diagnostics)
+	}
+	expected := []string{`"title" is not part of the TanGo dialect`, `"minLength" must be a non-negative integer`}
+	for index, message := range expected {
+		if diagnostics[index].Message != message {
+			t.Errorf("diagnostics[%d] = %q, expected %q", index, diagnostics[index].Message, message)
+		}
 	}
 }
 
@@ -446,6 +464,22 @@ func TestReadAcceptsComposites(t *testing.T) {
 			name:        "map",
 			schema:      `{type: object, additionalProperties: {type: integer, format: int32}}`,
 			expected:    model.Map{Value: model.Primitive{Kind: model.Int32}},
+			expectedDoc: "",
+		},
+		{
+			name:   "map field",
+			schema: `{type: object, properties: {a: {type: object, additionalProperties: {type: string}}}}`,
+			expected: model.Object{Fields: []model.Field{
+				{Name: "a", Type: model.Map{Value: model.Primitive{Kind: model.String}}},
+			}},
+			expectedDoc: "",
+		},
+		{
+			name:   "array field",
+			schema: `{type: object, properties: {a: {type: array, items: {type: string}}}}`,
+			expected: model.Object{Fields: []model.Field{
+				{Name: "a", Type: model.Array{Elem: model.Primitive{Kind: model.String}}},
+			}},
 			expectedDoc: "",
 		},
 		{
@@ -570,6 +604,25 @@ func TestReadRecordsCompositePositions(t *testing.T) {
 	}
 }
 
+func TestReadRecordsArrayAndUnionPositions(t *testing.T) {
+	source := schemasHeader +
+		"    Items: {type: array, items: {type: string}}\n" +
+		"    Shape: {oneOf: [{$ref: '#/components/schemas/Items'}, {$ref: '#/components/schemas/Items'}], discriminator: {propertyName: k}}\n"
+	spec, _ := read(t, source)
+
+	items, _ := spec.Lookup("Items")
+	itemsLine, itemsCol := locate(t, source, "{type: array", 0)
+	if expected := (model.Pos{Line: itemsLine, Col: itemsCol}); items.Type.(model.Array).Pos != expected {
+		t.Errorf("Array.Pos = %v, expected %v", items.Type.(model.Array).Pos, expected)
+	}
+
+	shape, _ := spec.Lookup("Shape")
+	shapeLine, shapeCol := locate(t, source, "{oneOf", 0)
+	if expected := (model.Pos{Line: shapeLine, Col: shapeCol}); shape.Type.(model.Union).Pos != expected {
+		t.Errorf("Union.Pos = %v, expected %v", shape.Type.(model.Union).Pos, expected)
+	}
+}
+
 func TestReadCompositeRefusals(t *testing.T) {
 	const refB = `'#/components/schemas/B'`
 	const refC = `'#/components/schemas/C'`
@@ -608,6 +661,27 @@ func TestReadCompositeRefusals(t *testing.T) {
 		{
 			name:   "inline union in a field",
 			schema: `{type: object, properties: {a: {oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k}}}}`,
+			marker: "oneOf", skip: 0, expected: "inline union " + inlineAdvice,
+		},
+		{
+			name: "const in a map value", schema: `{type: object, additionalProperties: {type: string, const: a}}`,
+			marker: "const", skip: 0, expected: "const is only supported on an object field",
+		},
+		{
+			name: "nullable type in a map value", schema: `{type: object, additionalProperties: {type: [string, "null"]}}`,
+			marker: "[string", skip: 0, expected: nullAdvice,
+		},
+		{
+			name: "inline object in a map value", schema: `{type: object, additionalProperties: {type: object, properties: {a: {type: string}}}}`,
+			marker: "object", skip: 1, expected: "inline object " + inlineAdvice,
+		},
+		{
+			name: "inline enum in a map value", schema: `{type: object, additionalProperties: {type: string, enum: [x]}}`,
+			marker: "enum", skip: 0, expected: "inline enum " + inlineAdvice,
+		},
+		{
+			name:   "inline union in an element",
+			schema: `{type: array, items: {oneOf: [{$ref: ` + refB + `}, {$ref: ` + refC + `}], discriminator: {propertyName: k}}}`,
 			marker: "oneOf", skip: 0, expected: "inline union " + inlineAdvice,
 		},
 		{
@@ -731,6 +805,10 @@ func TestReadCompositeRefusals(t *testing.T) {
 		},
 		{
 			name: "properties is not a mapping", schema: `{type: object, properties: [a]}`,
+			marker: "[a]", skip: 0, expected: `"properties" must be a mapping`,
+		},
+		{
+			name: "properties not a mapping beside required", schema: `{type: object, properties: [a], required: [a]}`,
 			marker: "[a]", skip: 0, expected: `"properties" must be a mapping`,
 		},
 		{

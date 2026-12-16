@@ -110,7 +110,7 @@ func (s *Spec) Recursive() map[string]bool {
 	return recursive
 }
 
-// Walk calls visit on t and every type nested inside it, without following Refs.
+// without following Refs
 func Walk(t Type, visit func(Type)) {
 	visit(t)
 	switch typed := t.(type) {
@@ -129,7 +129,7 @@ func Walk(t Type, visit func(Type)) {
 	}
 }
 
-// RefNames lists the declarations t names, in order of appearance.
+// in order of appearance
 func RefNames(t Type) []string {
 	var names []string
 	Walk(t, func(nested Type) {
@@ -215,7 +215,7 @@ const (
 	UUID
 )
 
-// Number is a JSON number literal kept exactly as the spec wrote it.
+// literal as written in the spec
 type Number string
 
 type Primitive struct {
