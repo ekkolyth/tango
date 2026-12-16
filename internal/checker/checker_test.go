@@ -358,6 +358,11 @@ func TestCheckRefusals(t *testing.T) {
 			marker: `'(?=x)'`, skip: 0, expected: `pattern uses lookaround, which is not supported`,
 		},
 		{
+			name:   "required property named constructor",
+			source: document(`Holder: {type: object, required: [constructor], properties: {constructor: {type: string}}}`),
+			marker: "constructor: {", skip: 0, expected: `property name "constructor" is a built-in JavaScript object member; choose another name`,
+		},
+		{
 			name:   "pattern with an invalid escape",
 			source: document(`Outer: {type: object, properties: {code: {type: string, pattern: '\_'}}}`),
 			marker: `'\_'`, skip: 0, expected: `pattern uses an unsupported escape, which is not supported`,
@@ -373,6 +378,31 @@ func TestCheckRefusals(t *testing.T) {
 				t.Errorf("Check = %v, expected [%v]", got, expected)
 			}
 		})
+	}
+}
+
+func TestCheckRefusesBuiltInMemberNames(t *testing.T) {
+	names := []string{"constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable"}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			source := document(`Holder: {type: object, properties: {` + name + `: {type: string}}}`)
+			got := check(t, source)
+			line, col := locate(t, source, name, 0)
+			expected := diag.Diagnostic{
+				File: "api.yaml", Line: line, Col: col,
+				Message: `property name "` + name + `" is a built-in JavaScript object member; choose another name`,
+			}
+			if len(got) != 1 || got[0] != expected {
+				t.Errorf("Check = %v, expected [%v]", got, expected)
+			}
+		})
+	}
+}
+
+func TestCheckAcceptsNamesThatOnlyContainBuiltInMembers(t *testing.T) {
+	source := document(`Holder: {type: object, properties: {toStringValue: {type: string}, constructorId: {type: string}}}`)
+	if got := check(t, source); len(got) != 0 {
+		t.Errorf("Check = %v, expected none", got)
 	}
 }
 

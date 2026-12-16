@@ -73,9 +73,17 @@ func (c *checker) checkDeclared(target model.Ref) {
 	}
 }
 
+// Zod reads these through the prototype chain when a property is absent
+var builtInMemberNames = []string{
+	"constructor", "toString", "toLocaleString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable",
+}
+
 func (c *checker) checkFieldNames(object model.Object) {
 	firstByGoName := map[string]string{}
 	for _, field := range object.Fields {
+		if slices.Contains(builtInMemberNames, field.Name) {
+			c.add(field.Pos, "property name %q is a built-in JavaScript object member; choose another name", field.Name)
+		}
 		goName := naming.GoField(field.Name)
 		if first, taken := firstByGoName[goName]; taken {
 			c.add(field.Pos, "properties %q and %q both become the Go field %q", first, field.Name, goName)
