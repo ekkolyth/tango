@@ -15,6 +15,42 @@ func (s *Spec) Lookup(name string) (Decl, bool) {
 	return Decl{}, false
 }
 
+// Resolve returns the declaration t names. ok is false when t is not a Ref or
+// names nothing declared.
+func (s *Spec) Resolve(t Type) (decl Decl, ok bool) {
+	ref, isRef := t.(Ref)
+	if !isRef {
+		return Decl{}, false
+	}
+	return s.Lookup(ref.Name)
+}
+
+// DiscriminatorField returns the property of object that holds the union's tag
+func (u Union) DiscriminatorField(object Object) (Field, bool) {
+	index := slices.IndexFunc(object.Fields, func(field Field) bool { return field.Name == u.Discriminator })
+	if index < 0 {
+		return Field{}, false
+	}
+	return object.Fields[index], true
+}
+
+// IsDiscriminator reports whether property is the discriminator of a union
+// that lists the declaration owner as a variant.
+func (s *Spec) IsDiscriminator(owner, property string) bool {
+	for _, decl := range s.Decls {
+		union, isUnion := decl.Type.(Union)
+		if !isUnion || union.Discriminator != property {
+			continue
+		}
+		for _, variant := range union.Variants {
+			if variant.Name == owner {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // VariantTag returns the Literal value of the variant Object's discriminator
 // field. ok is false when the variant or the field is missing or not a Literal.
 func (s *Spec) VariantTag(u Union, variant Ref) (tag string, ok bool) {
@@ -26,17 +62,15 @@ func (s *Spec) VariantTag(u Union, variant Ref) (tag string, ok bool) {
 	if !isObject {
 		return "", false
 	}
-	for _, field := range object.Fields {
-		if field.Name != u.Discriminator {
-			continue
-		}
-		literal, isLiteral := field.Type.(Literal)
-		if !isLiteral {
-			return "", false
-		}
-		return literal.Value, true
+	field, found := u.DiscriminatorField(object)
+	if !found {
+		return "", false
 	}
-	return "", false
+	literal, isLiteral := field.Type.(Literal)
+	if !isLiteral {
+		return "", false
+	}
+	return literal.Value, true
 }
 
 // ContainsTemporal reports whether t holds a DateTime or Date primitive,
@@ -229,6 +263,22 @@ type Primitive struct {
 	ExclusiveMinimum *Number
 	ExclusiveMaximum *Number
 	Pos              Pos
+}
+
+// Bound is one numeric limit of a Primitive
+type Bound struct {
+	Keyword string // as written in the spec
+	Limit   *Number
+}
+
+// Bounds lists the four numeric limits in a fixed order, set or not
+func (p Primitive) Bounds() []Bound {
+	return []Bound{
+		{Keyword: "minimum", Limit: p.Minimum},
+		{Keyword: "maximum", Limit: p.Maximum},
+		{Keyword: "exclusiveMinimum", Limit: p.ExclusiveMinimum},
+		{Keyword: "exclusiveMaximum", Limit: p.ExclusiveMaximum},
+	}
 }
 
 type Literal struct{ Value string }
