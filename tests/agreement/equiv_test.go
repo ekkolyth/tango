@@ -25,23 +25,23 @@ func TestEquivalent(t *testing.T) {
 		a, b     string
 		expected bool
 	}{
-		{"int and float spelling", number(model.Int64), `1`, `1.0`, true},
-		{"exponent spelling", number(model.Float64), `1e2`, `100`, true},
-		{"spelling beyond float64 precision", number(model.Int64), `1.0000000000000001`, `1`, true},
-		{"different numbers", number(model.Int64), `1`, `2`, false},
-		{"same instant, different offsets", number(model.DateTime), `"2024-01-15T12:30:00+02:00"`, `"2024-01-15T10:30:00Z"`, true},
-		{"different instants", number(model.DateTime), `"2024-01-15T12:30:00Z"`, `"2024-01-15T10:30:00Z"`, false},
-		{"strings", number(model.String), `"a"`, `"b"`, false},
-		{"booleans", number(model.Boolean), `true`, `true`, true},
-		{"literal", model.Literal{Value: "x"}, `"x"`, `"y"`, false},
-		{"array length", model.Array{Elem: number(model.Int32)}, `[1,2]`, `[1]`, false},
-		{"array elements", model.Array{Elem: number(model.Int32)}, `[1,2]`, `[1,2.0]`, true},
-		{"map keys", model.Map{Value: number(model.Int32)}, `{"a":1}`, `{"b":1}`, false},
-		{"map values", model.Map{Value: number(model.Int32)}, `{"a":1,"b":2}`, `{"b":2.0,"a":1}`, true},
-		{"object with undeclared property", model.Ref{Name: "User"}, `{"name":"a"}`, `{"name":"a","extra":1}`, true},
-		{"null versus absent", model.Ref{Name: "User"}, `{"name":"a","nickname":null}`, `{"name":"a"}`, false},
-		{"both null", model.Ref{Name: "User"}, `{"name":"a","nickname":null}`, `{"name":"a","nickname":null}`, true},
-		{"declared field differs", model.Ref{Name: "User"}, `{"name":"a"}`, `{"name":"b"}`, false},
+		{name: "int and float spelling", typ: number(model.Int64), a: `1`, b: `1.0`, expected: true},
+		{name: "exponent spelling", typ: number(model.Float64), a: `1e2`, b: `100`, expected: true},
+		{name: "spelling beyond float64 precision", typ: number(model.Int64), a: `1.0000000000000001`, b: `1`, expected: true},
+		{name: "different numbers", typ: number(model.Int64), a: `1`, b: `2`, expected: false},
+		{name: "same instant, different offsets", typ: number(model.DateTime), a: `"2024-01-15T12:30:00+02:00"`, b: `"2024-01-15T10:30:00Z"`, expected: true},
+		{name: "different instants", typ: number(model.DateTime), a: `"2024-01-15T12:30:00Z"`, b: `"2024-01-15T10:30:00Z"`, expected: false},
+		{name: "strings", typ: number(model.String), a: `"a"`, b: `"b"`, expected: false},
+		{name: "booleans", typ: number(model.Boolean), a: `true`, b: `true`, expected: true},
+		{name: "literal", typ: model.Literal{Value: "x"}, a: `"x"`, b: `"y"`, expected: false},
+		{name: "array length", typ: model.Array{Elem: number(model.Int32)}, a: `[1,2]`, b: `[1]`, expected: false},
+		{name: "array elements", typ: model.Array{Elem: number(model.Int32)}, a: `[1,2]`, b: `[1,2.0]`, expected: true},
+		{name: "map keys", typ: model.Map{Value: number(model.Int32)}, a: `{"a":1}`, b: `{"b":1}`, expected: false},
+		{name: "map values", typ: model.Map{Value: number(model.Int32)}, a: `{"a":1,"b":2}`, b: `{"b":2.0,"a":1}`, expected: true},
+		{name: "object with undeclared property", typ: model.Ref{Name: "User"}, a: `{"name":"a"}`, b: `{"name":"a","extra":1}`, expected: true},
+		{name: "null versus absent", typ: model.Ref{Name: "User"}, a: `{"name":"a","nickname":null}`, b: `{"name":"a"}`, expected: false},
+		{name: "both null", typ: model.Ref{Name: "User"}, a: `{"name":"a","nickname":null}`, b: `{"name":"a","nickname":null}`, expected: true},
+		{name: "declared field differs", typ: model.Ref{Name: "User"}, a: `{"name":"a"}`, b: `{"name":"b"}`, expected: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -71,10 +71,10 @@ func TestEquivalentUnion(t *testing.T) {
 		a, b     string
 		expected bool
 	}{
-		{"same variant", `{"kind":"circle","radius":2}`, `{"kind":"circle","radius":2.0}`, true},
-		{"different tags", `{"kind":"circle","radius":2}`, `{"kind":"square","side":2}`, false},
-		{"same tag, different value", `{"kind":"circle","radius":2}`, `{"kind":"circle","radius":3}`, false},
-		{"unknown tag", `{"kind":"nope"}`, `{"kind":"nope"}`, false},
+		{name: "same variant", a: `{"kind":"circle","radius":2}`, b: `{"kind":"circle","radius":2.0}`, expected: true},
+		{name: "different tags", a: `{"kind":"circle","radius":2}`, b: `{"kind":"square","side":2}`, expected: false},
+		{name: "same tag, different value", a: `{"kind":"circle","radius":2}`, b: `{"kind":"circle","radius":3}`, expected: false},
+		{name: "unknown tag", a: `{"kind":"nope"}`, b: `{"kind":"nope"}`, expected: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

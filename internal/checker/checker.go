@@ -236,10 +236,10 @@ func (c *checker) checkNumberBounds(primitive model.Primitive) {
 		name  string
 		value *model.Number
 	}{
-		{"minimum", primitive.Minimum},
-		{"maximum", primitive.Maximum},
-		{"exclusiveMinimum", primitive.ExclusiveMinimum},
-		{"exclusiveMaximum", primitive.ExclusiveMaximum},
+		{name: "minimum", value: primitive.Minimum},
+		{name: "maximum", value: primitive.Maximum},
+		{name: "exclusiveMinimum", value: primitive.ExclusiveMinimum},
+		{name: "exclusiveMaximum", value: primitive.ExclusiveMaximum},
 	}
 	for _, rule := range rules {
 		if rule.value == nil {

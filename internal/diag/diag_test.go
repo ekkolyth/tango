@@ -24,8 +24,8 @@ func TestListSorted(t *testing.T) {
 		input    [][2]int
 		expected [][2]int
 	}{
-		{"line then column", [][2]int{{3, 1}, {2, 9}, {2, 4}}, [][2]int{{2, 4}, {2, 9}, {3, 1}}},
-		{"empty", nil, nil},
+		{name: "line then column", input: [][2]int{{3, 1}, {2, 9}, {2, 4}}, expected: [][2]int{{2, 4}, {2, 9}, {3, 1}}},
+		{name: "empty", input: nil, expected: nil},
 	}
 
 	for _, test := range tests {

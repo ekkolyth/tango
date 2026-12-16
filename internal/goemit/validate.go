@@ -231,10 +231,10 @@ func (e *emitter) validatePrimitive(out *bytes.Buffer, primitive model.Primitive
 		violation string
 		message   string
 	}{
-		{primitive.Minimum, "<", "must be at least "},
-		{primitive.Maximum, ">", "must be at most "},
-		{primitive.ExclusiveMinimum, "<=", "must be greater than "},
-		{primitive.ExclusiveMaximum, ">=", "must be less than "},
+		{limit: primitive.Minimum, violation: "<", message: "must be at least "},
+		{limit: primitive.Maximum, violation: ">", message: "must be at most "},
+		{limit: primitive.ExclusiveMinimum, violation: "<=", message: "must be greater than "},
+		{limit: primitive.ExclusiveMaximum, violation: ">=", message: "must be less than "},
 	}
 	for _, bound := range bounds {
 		if bound.limit == nil {

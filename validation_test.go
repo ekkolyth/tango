@@ -12,22 +12,22 @@ func TestValidationErrorMessage(t *testing.T) {
 		expected string
 	}{
 		{
-			"one issue",
-			[]Issue{{Path: "email", Message: "must be at most 255 characters long"}},
-			"email: must be at most 255 characters long",
+			name:     "one issue",
+			issues:   []Issue{{Path: "email", Message: "must be at most 255 characters long"}},
+			expected: "email: must be at most 255 characters long",
 		},
 		{
-			"two issues",
-			[]Issue{
+			name: "two issues",
+			issues: []Issue{
 				{Path: "email", Message: "must be at most 255 characters long"},
 				{Path: "age", Message: "must be at least 0"},
 			},
-			"email: must be at most 255 characters long; age: must be at least 0",
+			expected: "email: must be at most 255 characters long; age: must be at least 0",
 		},
 		{
-			"empty path",
-			[]Issue{{Path: "", Message: "must be a UUID"}},
-			"must be a UUID",
+			name:     "empty path",
+			issues:   []Issue{{Path: "", Message: "must be a UUID"}},
+			expected: "must be a UUID",
 		},
 	}
 

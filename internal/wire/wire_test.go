@@ -19,14 +19,14 @@ func TestDateTimePattern(t *testing.T) {
 		input    string
 		expected bool
 	}{
-		{"2024-01-15T10:30:00Z", true},
-		{"2024-01-15T10:30:00.123456789+02:00", true},
-		{"2024-01-15T10:30Z", false},
-		{"2024-01-15t10:30:00z", false},
-		{"2024-01-15 10:30:00Z", false},
-		{"2024-01-15T10:30:00", false},
-		{"2024-01-15T23:59:60Z", false},
-		{"2024-01-15T10:30:00.1234567890Z", false},
+		{input: "2024-01-15T10:30:00Z", expected: true},
+		{input: "2024-01-15T10:30:00.123456789+02:00", expected: true},
+		{input: "2024-01-15T10:30Z", expected: false},
+		{input: "2024-01-15t10:30:00z", expected: false},
+		{input: "2024-01-15 10:30:00Z", expected: false},
+		{input: "2024-01-15T10:30:00", expected: false},
+		{input: "2024-01-15T23:59:60Z", expected: false},
+		{input: "2024-01-15T10:30:00.1234567890Z", expected: false},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {

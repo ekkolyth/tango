@@ -122,13 +122,13 @@ func TestPatternLiteralEscaping(t *testing.T) {
 		pattern string
 		want    string
 	}{
-		{"bare slash", `^/a$`, `.regex(/^\/a$/su)`},
-		{"escaped slash is kept", `^\/a$`, `.regex(/^\/a$/su)`},
-		{"escaped backslash then slash", `^\\/a$`, `.regex(/^\\\/a$/su)`},
-		{"line feed", "a\nb", `.regex(/a\nb/su)`},
-		{"carriage return", "a\rb", `.regex(/a\rb/su)`},
-		{"line separator", "a\u2028b", `.regex(/a\u2028b/su)`},
-		{"paragraph separator", "a\u2029b", `.regex(/a\u2029b/su)`},
+		{name: "bare slash", pattern: `^/a$`, want: `.regex(/^\/a$/su)`},
+		{name: "escaped slash is kept", pattern: `^\/a$`, want: `.regex(/^\/a$/su)`},
+		{name: "escaped backslash then slash", pattern: `^\\/a$`, want: `.regex(/^\\\/a$/su)`},
+		{name: "line feed", pattern: "a\nb", want: `.regex(/a\nb/su)`},
+		{name: "carriage return", pattern: "a\rb", want: `.regex(/a\rb/su)`},
+		{name: "line separator", pattern: "a\u2028b", want: `.regex(/a\u2028b/su)`},
+		{name: "paragraph separator", pattern: "a\u2029b", want: `.regex(/a\u2029b/su)`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

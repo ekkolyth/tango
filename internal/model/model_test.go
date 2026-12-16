@@ -39,10 +39,10 @@ func TestSpecVariantTag(t *testing.T) {
 		expectedTag string
 		expectedOK  bool
 	}{
-		{"literal discriminator", Ref{Name: "Circle"}, "circle", true},
-		{"object without the field", Ref{Name: "Address"}, "", false},
-		{"missing declaration", Ref{Name: "Nope"}, "", false},
-		{"not an object", Ref{Name: "Shape"}, "", false},
+		{name: "literal discriminator", variant: Ref{Name: "Circle"}, expectedTag: "circle", expectedOK: true},
+		{name: "object without the field", variant: Ref{Name: "Address"}, expectedTag: "", expectedOK: false},
+		{name: "missing declaration", variant: Ref{Name: "Nope"}, expectedTag: "", expectedOK: false},
+		{name: "not an object", variant: Ref{Name: "Shape"}, expectedTag: "", expectedOK: false},
 	}
 
 	for _, test := range tests {
@@ -80,16 +80,16 @@ func TestSpecContainsTemporal(t *testing.T) {
 		input    Type
 		expected bool
 	}{
-		{"ref to object holding a date-time", Ref{Name: "User"}, true},
-		{"ref to object without one", Ref{Name: "Address"}, false},
-		{"self-referencing object", Ref{Name: "Node"}, false},
-		{"array of dates", Ref{Name: "Dates"}, true},
-		{"map to a temporal ref", Ref{Name: "ByTime"}, true},
-		{"missing declaration", Ref{Name: "Nope"}, false},
-		{"plain string", Primitive{Kind: String}, false},
-		{"uuid", Primitive{Kind: UUID}, false},
-		{"invalid", Invalid{}, false},
-		{"nil", nil, false},
+		{name: "ref to object holding a date-time", input: Ref{Name: "User"}, expected: true},
+		{name: "ref to object without one", input: Ref{Name: "Address"}, expected: false},
+		{name: "self-referencing object", input: Ref{Name: "Node"}, expected: false},
+		{name: "array of dates", input: Ref{Name: "Dates"}, expected: true},
+		{name: "map to a temporal ref", input: Ref{Name: "ByTime"}, expected: true},
+		{name: "missing declaration", input: Ref{Name: "Nope"}, expected: false},
+		{name: "plain string", input: Primitive{Kind: String}, expected: false},
+		{name: "uuid", input: Primitive{Kind: UUID}, expected: false},
+		{name: "invalid", input: Invalid{}, expected: false},
+		{name: "nil", input: nil, expected: false},
 	}
 
 	for _, test := range tests {

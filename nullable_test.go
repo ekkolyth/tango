@@ -23,9 +23,9 @@ func TestNullableState(t *testing.T) {
 		expectedOK        bool
 		expectedJSON      string
 	}{
-		{"zero value", Nullable[string]{}, false, false, "", false, `{}`},
-		{"null", NewNullNullable[string](), true, true, "", false, `{"n":null}`},
-		{"value", NewNullableWithValue("x"), true, false, "x", true, `{"n":"x"}`},
+		{name: "zero value", input: Nullable[string]{}, expectedSpecified: false, expectedNull: false, expectedValue: "", expectedOK: false, expectedJSON: `{}`},
+		{name: "null", input: NewNullNullable[string](), expectedSpecified: true, expectedNull: true, expectedValue: "", expectedOK: false, expectedJSON: `{"n":null}`},
+		{name: "value", input: NewNullableWithValue("x"), expectedSpecified: true, expectedNull: false, expectedValue: "x", expectedOK: true, expectedJSON: `{"n":"x"}`},
 	}
 
 	for _, test := range tests {
@@ -65,10 +65,10 @@ func TestNullableDecode(t *testing.T) {
 		expectedOK        bool
 		expectedErr       bool
 	}{
-		{"absent", `{}`, false, false, "", false, false},
-		{"null", `{"n":null}`, true, true, "", false, false},
-		{"value", `{"n":"x"}`, true, false, "x", true, false},
-		{"wrong type", `{"n":5}`, false, false, "", false, true},
+		{name: "absent", input: `{}`, expectedSpecified: false, expectedNull: false, expectedValue: "", expectedOK: false, expectedErr: false},
+		{name: "null", input: `{"n":null}`, expectedSpecified: true, expectedNull: true, expectedValue: "", expectedOK: false, expectedErr: false},
+		{name: "value", input: `{"n":"x"}`, expectedSpecified: true, expectedNull: false, expectedValue: "x", expectedOK: true, expectedErr: false},
+		{name: "wrong type", input: `{"n":5}`, expectedSpecified: false, expectedNull: false, expectedValue: "", expectedOK: false, expectedErr: true},
 	}
 
 	for _, test := range tests {

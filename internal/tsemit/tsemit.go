@@ -273,10 +273,10 @@ func primitiveExpr(primitive model.Primitive) (string, error) {
 		method string
 		value  *model.Number
 	}{
-		{"gte", primitive.Minimum},
-		{"lte", primitive.Maximum},
-		{"gt", primitive.ExclusiveMinimum},
-		{"lt", primitive.ExclusiveMaximum},
+		{method: "gte", value: primitive.Minimum},
+		{method: "lte", value: primitive.Maximum},
+		{method: "gt", value: primitive.ExclusiveMinimum},
+		{method: "lt", value: primitive.ExclusiveMaximum},
 	}
 	for _, bound := range bounds {
 		if bound.value != nil {

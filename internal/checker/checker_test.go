@@ -54,8 +54,8 @@ func TestCheckAccepts(t *testing.T) {
 		source string
 	}{
 		{
-			"every kind",
-			document(
+			name: "every kind",
+			source: document(
 				`Status: {type: string, enum: [draft, live]}`,
 				`Id: {type: string, format: uuid}`,
 				`Name: {type: string, minLength: 1, maxLength: 20, pattern: '^[a-z]+$'}`,
@@ -75,33 +75,33 @@ func TestCheckAccepts(t *testing.T) {
 			),
 		},
 		{
-			"required const property outside a union",
-			document(`Event: {type: object, required: [kind], properties: {kind: {type: string, const: ping}}}`),
+			name:   "required const property outside a union",
+			source: document(`Event: {type: object, required: [kind], properties: {kind: {type: string, const: ping}}}`),
 		},
 		{
-			"required cycle broken by an optional field",
-			document(
+			name: "required cycle broken by an optional field",
+			source: document(
 				`A: {type: object, required: [b], properties: {b: {$ref: `+ref("B")+`}}}`,
 				`B: {type: object, properties: {a: {$ref: `+ref("A")+`}}}`,
 			),
 		},
 		{
-			"required cycle broken by a nullable field",
-			document(
+			name: "required cycle broken by a nullable field",
+			source: document(
 				`A: {type: object, required: [b], properties: {b: {$ref: `+ref("B")+`}}}`,
 				`B: {type: object, required: [a], properties: {a: {oneOf: [{$ref: `+ref("A")+`}, {type: "null"}]}}}`,
 			),
 		},
 		{
-			"required cycle broken by an array",
-			document(
+			name: "required cycle broken by an array",
+			source: document(
 				`A: {type: object, required: [b], properties: {b: {type: array, items: {$ref: `+ref("B")+`}}}}`,
 				`B: {type: object, required: [a], properties: {a: {$ref: `+ref("A")+`}}}`,
 			),
 		},
 		{
-			"array of objects that refer back",
-			document(
+			name: "array of objects that refer back",
+			source: document(
 				`Tree: {type: array, items: {$ref: `+ref("Leaf")+`}}`,
 				`Leaf: {type: object, properties: {tree: {$ref: `+ref("Tree")+`}}}`,
 			),
@@ -127,200 +127,200 @@ func TestCheckRefusals(t *testing.T) {
 		expected string
 	}{
 		{
-			"undeclared ref",
-			document(`Holder: {type: object, properties: {a: {$ref: ` + ref("Missing") + `}}}`),
-			ref("Missing"), 0, `"Missing" is not declared under components/schemas`,
+			name:   "undeclared ref",
+			source: document(`Holder: {type: object, properties: {a: {$ref: ` + ref("Missing") + `}}}`),
+			marker: ref("Missing"), skip: 0, expected: `"Missing" is not declared under components/schemas`,
 		},
 		{
-			"undeclared union variant",
-			document(circle, `Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Missing")+`}], discriminator: {propertyName: kind}}`),
-			ref("Missing"), 0, `"Missing" is not declared under components/schemas`,
+			name:   "undeclared union variant",
+			source: document(circle, `Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Missing")+`}], discriminator: {propertyName: kind}}`),
+			marker: ref("Missing"), skip: 0, expected: `"Missing" is not declared under components/schemas`,
 		},
 		{
-			"variant is not an object",
-			document(circle, label, `Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Label")+`}], discriminator: {propertyName: kind}}`),
-			ref("Label"), 0, `union variant "Label" must be an object`,
+			name:   "variant is not an object",
+			source: document(circle, label, `Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Label")+`}], discriminator: {propertyName: kind}}`),
+			marker: ref("Label"), skip: 0, expected: `union variant "Label" must be an object`,
 		},
 		{
-			"variant without the discriminator property",
-			document(
+			name: "variant without the discriminator property",
+			source: document(
 				circle,
 				`Square: {type: object, properties: {side: {type: number, format: double}}}`,
 				shape,
 			),
-			ref("Square"), 0, `union variant "Square" needs a "kind" property with a const`,
+			marker: ref("Square"), skip: 0, expected: `union variant "Square" needs a "kind" property with a const`,
 		},
 		{
-			"discriminator property is not a const",
-			document(
+			name: "discriminator property is not a const",
+			source: document(
 				circle,
 				`Square: {type: object, required: [kind], properties: {kind: {type: string}}}`,
 				shape,
 			),
-			`kind: {type: string}}`, 0, `discriminator property "kind" must be a required, non-null const`,
+			marker: `kind: {type: string}}`, skip: 0, expected: `discriminator property "kind" must be a required, non-null const`,
 		},
 		{
-			"discriminator property is optional",
-			document(
+			name: "discriminator property is optional",
+			source: document(
 				circle,
 				`Square: {type: object, properties: {kind: {type: string, const: square}}}`,
 				shape,
 			),
-			`kind: {type: string, const: square}`, 0, `discriminator property "kind" must be a required, non-null const`,
+			marker: `kind: {type: string, const: square}`, skip: 0, expected: `discriminator property "kind" must be a required, non-null const`,
 		},
 		{
-			"discriminator property is nullable",
-			document(
+			name: "discriminator property is nullable",
+			source: document(
 				circle,
 				`Square: {type: object, required: [kind], properties: {kind: {type: [string, "null"], const: square}}}`,
 				shape,
 			),
-			`kind: {type: [string`, 0, `discriminator property "kind" must be a required, non-null const`,
+			marker: `kind: {type: [string`, skip: 0, expected: `discriminator property "kind" must be a required, non-null const`,
 		},
 		{
-			"const property is optional",
-			document(`Event: {type: object, properties: {kind: {type: string, const: ping}}}`),
-			`kind: {type: string, const: ping}`, 0, `const property "kind" must be required and non-null`,
+			name:   "const property is optional",
+			source: document(`Event: {type: object, properties: {kind: {type: string, const: ping}}}`),
+			marker: `kind: {type: string, const: ping}`, skip: 0, expected: `const property "kind" must be required and non-null`,
 		},
 		{
-			"const property is nullable",
-			document(`Event: {type: object, required: [kind], properties: {kind: {type: [string, "null"], const: ping}}}`),
-			`kind: {type: [string`, 0, `const property "kind" must be required and non-null`,
+			name:   "const property is nullable",
+			source: document(`Event: {type: object, required: [kind], properties: {kind: {type: [string, "null"], const: ping}}}`),
+			marker: `kind: {type: [string`, skip: 0, expected: `const property "kind" must be required and non-null`,
 		},
 		{
-			"two variants share a tag",
-			document(
+			name: "two variants share a tag",
+			source: document(
 				circle,
 				`Square: {type: object, required: [kind], properties: {kind: {type: string, const: circle}}}`,
 				shape,
 			),
-			ref("Square"), 0, `union tag "circle" is used by both "Circle" and "Square"`,
+			marker: ref("Square"), skip: 0, expected: `union tag "circle" is used by both "Circle" and "Square"`,
 		},
 		{
-			"mapping disagrees with the tags",
-			document(
+			name: "mapping disagrees with the tags",
+			source: document(
 				circle,
 				square,
 				`Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Square")+`}], `+
 					`discriminator: {propertyName: kind, mapping: {circle: `+ref("Circle")+`, round: `+ref("Square")+`}}}`,
 			),
-			`{oneOf: [`, 0, `discriminator mapping must list exactly the variants' const values`,
+			marker: `{oneOf: [`, skip: 0, expected: `discriminator mapping must list exactly the variants' const values`,
 		},
 		{
-			"mapping leaves out a variant",
-			document(
+			name: "mapping leaves out a variant",
+			source: document(
 				circle,
 				square,
 				`Shape: {oneOf: [{$ref: `+ref("Circle")+`}, {$ref: `+ref("Square")+`}], `+
 					`discriminator: {propertyName: kind, mapping: {circle: `+ref("Circle")+`}}}`,
 			),
-			`{oneOf: [`, 0, `discriminator mapping must list exactly the variants' const values`,
+			marker: `{oneOf: [`, skip: 0, expected: `discriminator mapping must list exactly the variants' const values`,
 		},
 		{
-			"properties that become the same Go field",
-			document(`U: {type: object, properties: {userId: {type: string}, user_id: {type: string}}}`),
-			`user_id`, 0, `properties "userId" and "user_id" both become the Go field "UserID"`,
+			name:   "properties that become the same Go field",
+			source: document(`U: {type: object, properties: {userId: {type: string}, user_id: {type: string}}}`),
+			marker: `user_id`, skip: 0, expected: `properties "userId" and "user_id" both become the Go field "UserID"`,
 		},
 		{
-			"property named validate",
-			document(`U: {type: object, properties: {validate: {type: string}}}`),
-			`validate`, 0, `property "validate" collides with the generated Go method "Validate"`,
+			name:   "property named validate",
+			source: document(`U: {type: object, properties: {validate: {type: string}}}`),
+			marker: `validate`, skip: 0, expected: `property "validate" collides with the generated Go method "Validate"`,
 		},
 		{
-			"property named marshalJSON",
-			document(`U: {type: object, properties: {marshalJSON: {type: string}}}`),
-			`marshalJSON`, 0, `property "marshalJSON" collides with the generated Go method "MarshalJSON"`,
+			name:   "property named marshalJSON",
+			source: document(`U: {type: object, properties: {marshalJSON: {type: string}}}`),
+			marker: `marshalJSON`, skip: 0, expected: `property "marshalJSON" collides with the generated Go method "MarshalJSON"`,
 		},
 		{
-			"property named unmarshalJSON",
-			document(`U: {type: object, properties: {unmarshalJSON: {type: string}}}`),
-			`unmarshalJSON`, 0, `property "unmarshalJSON" collides with the generated Go method "UnmarshalJSON"`,
+			name:   "property named unmarshalJSON",
+			source: document(`U: {type: object, properties: {unmarshalJSON: {type: string}}}`),
+			marker: `unmarshalJSON`, skip: 0, expected: `property "unmarshalJSON" collides with the generated Go method "UnmarshalJSON"`,
 		},
 		{
-			"enum constant equals a schema name",
-			document(`Status: {type: string, enum: [draft]}`, `StatusDraft: {type: string}`),
-			`StatusDraft:`, 0, `Go name "StatusDraft" is generated twice`,
+			name:   "enum constant equals a schema name",
+			source: document(`Status: {type: string, enum: [draft]}`, `StatusDraft: {type: string}`),
+			marker: `StatusDraft:`, skip: 0, expected: `Go name "StatusDraft" is generated twice`,
 		},
 		{
-			"union decoder equals a schema name",
-			document(circle, square, shape, `UnmarshalShape: {type: string}`),
-			`UnmarshalShape:`, 0, `Go name "UnmarshalShape" is generated twice`,
+			name:   "union decoder equals a schema name",
+			source: document(circle, square, shape, `UnmarshalShape: {type: string}`),
+			marker: `UnmarshalShape:`, skip: 0, expected: `Go name "UnmarshalShape" is generated twice`,
 		},
 		{
-			"schema named like another's input type",
-			document(`User: {type: object, properties: {at: {type: string, format: date-time}}}`, `UserInput: {type: string}`),
-			`UserInput:`, 0, `TypeScript name "UserInput" is generated twice`,
+			name:   "schema named like another's input type",
+			source: document(`User: {type: object, properties: {at: {type: string, format: date-time}}}`, `UserInput: {type: string}`),
+			marker: `UserInput:`, skip: 0, expected: `TypeScript name "UserInput" is generated twice`,
 		},
 		{
-			"minLength above maxLength",
-			document(`T: {type: string, minLength: 5, maxLength: 2}`),
-			`{type: string, minLength`, 0, `"minLength" is greater than "maxLength"`,
+			name:   "minLength above maxLength",
+			source: document(`T: {type: string, minLength: 5, maxLength: 2}`),
+			marker: `{type: string, minLength`, skip: 0, expected: `"minLength" is greater than "maxLength"`,
 		},
 		{
-			"minItems above maxItems",
-			document(`T: {type: array, items: {type: string}, minItems: 3, maxItems: 1}`),
-			`{type: array`, 0, `"minItems" is greater than "maxItems"`,
+			name:   "minItems above maxItems",
+			source: document(`T: {type: array, items: {type: string}, minItems: 3, maxItems: 1}`),
+			marker: `{type: array`, skip: 0, expected: `"minItems" is greater than "maxItems"`,
 		},
 		{
-			"minimum above maximum",
-			document(`T: {type: integer, format: int32, minimum: 9, maximum: 2}`),
-			`{type: integer`, 0, `"minimum" is greater than "maximum"`,
+			name:   "minimum above maximum",
+			source: document(`T: {type: integer, format: int32, minimum: 9, maximum: 2}`),
+			marker: `{type: integer`, skip: 0, expected: `"minimum" is greater than "maximum"`,
 		},
 		{
-			"fractional minimum on an integer",
-			document(`T: {type: integer, format: int32, minimum: 1.5}`),
-			`{type: integer`, 0, `"minimum" must be a whole number on an integer`,
+			name:   "fractional minimum on an integer",
+			source: document(`T: {type: integer, format: int32, minimum: 1.5}`),
+			marker: `{type: integer`, skip: 0, expected: `"minimum" must be a whole number on an integer`,
 		},
 		{
-			"required properties containing each other",
-			document(
+			name: "required properties containing each other",
+			source: document(
 				`A: {type: object, required: [b], properties: {b: {$ref: `+ref("B")+`}}}`,
 				`B: {type: object, required: [a], properties: {a: {$ref: `+ref("A")+`}}}`,
 			),
-			`A: {`, 0, `"A" contains itself through required properties; make one of them optional`,
+			marker: `A: {`, skip: 0, expected: `"A" contains itself through required properties; make one of them optional`,
 		},
 		{
-			"required property of its own type",
-			document(`A: {type: object, required: [me], properties: {me: {$ref: ` + ref("A") + `}}}`),
-			`A: {`, 0, `"A" contains itself through required properties; make one of them optional`,
+			name:   "required property of its own type",
+			source: document(`A: {type: object, required: [me], properties: {me: {$ref: ` + ref("A") + `}}}`),
+			marker: `A: {`, skip: 0, expected: `"A" contains itself through required properties; make one of them optional`,
 		},
 		{
-			"int32 maximum out of range",
-			document(`T: {type: integer, format: int32, maximum: 3000000000}`),
-			`{type: integer`, 0, `"maximum" is outside the range of int32`,
+			name:   "int32 maximum out of range",
+			source: document(`T: {type: integer, format: int32, maximum: 3000000000}`),
+			marker: `{type: integer`, skip: 0, expected: `"maximum" is outside the range of int32`,
 		},
 		{
-			"int64 maximum out of range",
-			document(`T: {type: integer, format: int64, maximum: 1e19}`),
-			`{type: integer`, 0, `"maximum" is outside the range of int64`,
+			name:   "int64 maximum out of range",
+			source: document(`T: {type: integer, format: int64, maximum: 1e19}`),
+			marker: `{type: integer`, skip: 0, expected: `"maximum" is outside the range of int64`,
 		},
 		{
-			"int64 minimum beyond the safe integers",
-			document(`T: {type: integer, format: int64, minimum: -9007199254740992}`),
-			`{type: integer`, 0, `"minimum" is outside the range of int64`,
+			name:   "int64 minimum beyond the safe integers",
+			source: document(`T: {type: integer, format: int64, minimum: -9007199254740992}`),
+			marker: `{type: integer`, skip: 0, expected: `"minimum" is outside the range of int64`,
 		},
 		{
-			"array of itself",
-			document(`A: {type: array, items: {$ref: ` + ref("A") + `}}`),
-			`A: {`, 0, `"A" refers to itself without passing through an object`,
+			name:   "array of itself",
+			source: document(`A: {type: array, items: {$ref: ` + ref("A") + `}}`),
+			marker: `A: {`, skip: 0, expected: `"A" refers to itself without passing through an object`,
 		},
 		{
-			"map and array that refer to each other",
-			document(
+			name: "map and array that refer to each other",
+			source: document(
 				`A: {type: object, additionalProperties: {$ref: `+ref("B")+`}}`,
 				`B: {type: array, items: {$ref: `+ref("A")+`}}`,
 			),
-			`A: {`, 0, `"A" refers to itself without passing through an object`,
+			marker: `A: {`, skip: 0, expected: `"A" refers to itself without passing through an object`,
 		},
 		{
-			"pattern with lookaround",
-			document(`T: {type: string, pattern: '(?=x)'}`),
-			`'(?=x)'`, 0, `pattern uses lookaround, which is not supported`,
+			name:   "pattern with lookaround",
+			source: document(`T: {type: string, pattern: '(?=x)'}`),
+			marker: `'(?=x)'`, skip: 0, expected: `pattern uses lookaround, which is not supported`,
 		},
 		{
-			"pattern with an invalid escape",
-			document(`Outer: {type: object, properties: {code: {type: string, pattern: '\_'}}}`),
-			`'\_'`, 0, `pattern uses an unsupported escape, which is not supported`,
+			name:   "pattern with an invalid escape",
+			source: document(`Outer: {type: object, properties: {code: {type: string, pattern: '\_'}}}`),
+			marker: `'\_'`, skip: 0, expected: `pattern uses an unsupported escape, which is not supported`,
 		},
 	}
 

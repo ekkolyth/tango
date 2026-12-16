@@ -28,12 +28,12 @@ func TestRun(t *testing.T) {
 		expectedCode   int
 		expectedStderr string
 	}{
-		{"no arguments", []string{}, 2, expectedUsage},
-		{"unknown command", []string{"build"}, 2, expectedUsage},
-		{"extra positional argument", []string{"generate", "-spec", spec, "-go", goDir, "more"}, 2, expectedUsage},
-		{"missing spec", []string{"generate"}, 2, "tango: -spec is required\n"},
-		{"no output", []string{"generate", "-spec", spec}, 2, "tango: give -go, -ts, or both\n"},
-		{"both outputs", []string{"generate", "-spec", spec, "-go", goDir, "-ts", tsDir}, 0, ""},
+		{name: "no arguments", args: []string{}, expectedCode: 2, expectedStderr: expectedUsage},
+		{name: "unknown command", args: []string{"build"}, expectedCode: 2, expectedStderr: expectedUsage},
+		{name: "extra positional argument", args: []string{"generate", "-spec", spec, "-go", goDir, "more"}, expectedCode: 2, expectedStderr: expectedUsage},
+		{name: "missing spec", args: []string{"generate"}, expectedCode: 2, expectedStderr: "tango: -spec is required\n"},
+		{name: "no output", args: []string{"generate", "-spec", spec}, expectedCode: 2, expectedStderr: "tango: give -go, -ts, or both\n"},
+		{name: "both outputs", args: []string{"generate", "-spec", spec, "-go", goDir, "-ts", tsDir}, expectedCode: 0, expectedStderr: ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

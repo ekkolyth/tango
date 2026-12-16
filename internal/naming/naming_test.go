@@ -9,15 +9,15 @@ import (
 
 func TestGoField(t *testing.T) {
 	tests := []struct{ input, expected string }{
-		{"id", "ID"},
-		{"email", "Email"},
-		{"createdAt", "CreatedAt"},
-		{"created_at", "CreatedAt"},
-		{"userId", "UserID"},
-		{"userUrl", "UserURL"},
-		{"userURL", "UserURL"},
-		{"htmlBody", "HTMLBody"},
-		{"x2", "X2"},
+		{input: "id", expected: "ID"},
+		{input: "email", expected: "Email"},
+		{input: "createdAt", expected: "CreatedAt"},
+		{input: "created_at", expected: "CreatedAt"},
+		{input: "userId", expected: "UserID"},
+		{input: "userUrl", expected: "UserURL"},
+		{input: "userURL", expected: "UserURL"},
+		{input: "htmlBody", expected: "HTMLBody"},
+		{input: "x2", expected: "X2"},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {
@@ -30,9 +30,9 @@ func TestGoField(t *testing.T) {
 
 func TestGoEnumConst(t *testing.T) {
 	tests := []struct{ typeName, value, expected string }{
-		{"Status", "draft", "StatusDraft"},
-		{"Status", "in-progress", "StatusInProgress"},
-		{"Status", "NOT_FOUND", "StatusNOTFOUND"},
+		{typeName: "Status", value: "draft", expected: "StatusDraft"},
+		{typeName: "Status", value: "in-progress", expected: "StatusInProgress"},
+		{typeName: "Status", value: "NOT_FOUND", expected: "StatusNOTFOUND"},
 	}
 	for _, test := range tests {
 		t.Run(test.value, func(t *testing.T) {
@@ -54,11 +54,11 @@ func TestGoUnionNames(t *testing.T) {
 
 func TestTSSchema(t *testing.T) {
 	tests := []struct{ input, expected string }{
-		{"User", "userSchema"},
-		{"HTTPError", "httpErrorSchema"},
-		{"ID", "idSchema"},
-		{"APIKey", "apiKeySchema"},
-		{"A", "aSchema"},
+		{input: "User", expected: "userSchema"},
+		{input: "HTTPError", expected: "httpErrorSchema"},
+		{input: "ID", expected: "idSchema"},
+		{input: "APIKey", expected: "apiKeySchema"},
+		{input: "A", expected: "aSchema"},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {
@@ -82,19 +82,19 @@ func TestGoTopLevel(t *testing.T) {
 		expected []string
 	}{
 		{
-			"enum",
-			model.Decl{Name: "Status", Type: model.Enum{Values: []string{"draft", "sent"}}},
-			[]string{"Status", "StatusDraft", "StatusSent"},
+			name:     "enum",
+			decl:     model.Decl{Name: "Status", Type: model.Enum{Values: []string{"draft", "sent"}}},
+			expected: []string{"Status", "StatusDraft", "StatusSent"},
 		},
 		{
-			"union",
-			model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind"}},
-			[]string{"Shape", "UnmarshalShape"},
+			name:     "union",
+			decl:     model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind"}},
+			expected: []string{"Shape", "UnmarshalShape"},
 		},
 		{
-			"object",
-			model.Decl{Name: "User", Type: model.Object{}},
-			[]string{"User"},
+			name:     "object",
+			decl:     model.Decl{Name: "User", Type: model.Object{}},
+			expected: []string{"User"},
 		},
 	}
 	for _, test := range tests {

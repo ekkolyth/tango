@@ -93,8 +93,8 @@ func TestEmitRefusesShapesItCannotWrite(t *testing.T) {
 		decl     model.Decl
 		expected string
 	}{
-		{"variant without tag", model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "A"}}}}, `goemit: variant A of Shape has no "kind" literal`},
-		{"literal in array", model.Decl{Name: "Kinds", Type: model.Array{Elem: model.Literal{Value: "a"}}}, "goemit: cannot write model.Literal as a Go type"},
+		{name: "variant without tag", decl: model.Decl{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "A"}}}}, expected: `goemit: variant A of Shape has no "kind" literal`},
+		{name: "literal in array", decl: model.Decl{Name: "Kinds", Type: model.Array{Elem: model.Literal{Value: "a"}}}, expected: "goemit: cannot write model.Literal as a Go type"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -120,15 +120,15 @@ func TestNilable(t *testing.T) {
 		input    model.Type
 		expected bool
 	}{
-		{"array", model.Array{Elem: model.Primitive{Kind: model.String}}, true},
-		{"map", model.Map{Value: model.Primitive{Kind: model.String}}, true},
-		{"primitive", model.Primitive{Kind: model.String}, false},
-		{"ref to array", model.Ref{Name: "Names"}, true},
-		{"ref to map", model.Ref{Name: "Counts"}, true},
-		{"ref to union", model.Ref{Name: "Shape"}, true},
-		{"ref to object", model.Ref{Name: "Point"}, false},
-		{"ref to enum", model.Ref{Name: "Color"}, false},
-		{"ref to primitive", model.Ref{Name: "Label"}, false},
+		{name: "array", input: model.Array{Elem: model.Primitive{Kind: model.String}}, expected: true},
+		{name: "map", input: model.Map{Value: model.Primitive{Kind: model.String}}, expected: true},
+		{name: "primitive", input: model.Primitive{Kind: model.String}, expected: false},
+		{name: "ref to array", input: model.Ref{Name: "Names"}, expected: true},
+		{name: "ref to map", input: model.Ref{Name: "Counts"}, expected: true},
+		{name: "ref to union", input: model.Ref{Name: "Shape"}, expected: true},
+		{name: "ref to object", input: model.Ref{Name: "Point"}, expected: false},
+		{name: "ref to enum", input: model.Ref{Name: "Color"}, expected: false},
+		{name: "ref to primitive", input: model.Ref{Name: "Label"}, expected: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

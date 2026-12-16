@@ -14,16 +14,16 @@ func TestDateDecode(t *testing.T) {
 		expected    Date
 		expectedErr bool
 	}{
-		{"leap day", `"2024-02-29"`, Date{Year: 2024, Month: time.February, Day: 29}, false},
-		{"earliest date", `"0001-01-01"`, Date{Year: 1, Month: time.January, Day: 1}, false},
-		{"not a leap year", `"2023-02-29"`, Date{}, true},
-		{"month out of range", `"2024-13-01"`, Date{}, true},
-		{"unpadded", `"2024-2-9"`, Date{}, true},
-		{"datetime", `"2024-02-29T00:00:00Z"`, Date{}, true},
-		{"no separators", `"20240229"`, Date{}, true},
-		{"empty string", `""`, Date{}, true},
-		{"null", `null`, Date{}, true},
-		{"number", `5`, Date{}, true},
+		{name: "leap day", input: `"2024-02-29"`, expected: Date{Year: 2024, Month: time.February, Day: 29}, expectedErr: false},
+		{name: "earliest date", input: `"0001-01-01"`, expected: Date{Year: 1, Month: time.January, Day: 1}, expectedErr: false},
+		{name: "not a leap year", input: `"2023-02-29"`, expected: Date{}, expectedErr: true},
+		{name: "month out of range", input: `"2024-13-01"`, expected: Date{}, expectedErr: true},
+		{name: "unpadded", input: `"2024-2-9"`, expected: Date{}, expectedErr: true},
+		{name: "datetime", input: `"2024-02-29T00:00:00Z"`, expected: Date{}, expectedErr: true},
+		{name: "no separators", input: `"20240229"`, expected: Date{}, expectedErr: true},
+		{name: "empty string", input: `""`, expected: Date{}, expectedErr: true},
+		{name: "null", input: `null`, expected: Date{}, expectedErr: true},
+		{name: "number", input: `5`, expected: Date{}, expectedErr: true},
 	}
 
 	for _, test := range tests {
@@ -46,8 +46,8 @@ func TestDateEncode(t *testing.T) {
 		input        Date
 		expectedText string
 	}{
-		{"leap day", Date{Year: 2024, Month: time.February, Day: 29}, "2024-02-29"},
-		{"earliest date", Date{Year: 1, Month: time.January, Day: 1}, "0001-01-01"},
+		{name: "leap day", input: Date{Year: 2024, Month: time.February, Day: 29}, expectedText: "2024-02-29"},
+		{name: "earliest date", input: Date{Year: 1, Month: time.January, Day: 1}, expectedText: "0001-01-01"},
 	}
 
 	for _, test := range tests {
@@ -79,10 +79,10 @@ func TestDateEncodeRejectsNonCalendarDate(t *testing.T) {
 		name  string
 		input Date
 	}{
-		{"zero value", Date{}},
-		{"day not in month", Date{Year: 2023, Month: time.February, Day: 30}},
-		{"year past 9999", Date{Year: 10000, Month: time.January, Day: 1}},
-		{"month out of range", Date{Year: 2024, Month: 13, Day: 1}},
+		{name: "zero value", input: Date{}},
+		{name: "day not in month", input: Date{Year: 2023, Month: time.February, Day: 30}},
+		{name: "year past 9999", input: Date{Year: 10000, Month: time.January, Day: 1}},
+		{name: "month out of range", input: Date{Year: 2024, Month: 13, Day: 1}},
 	}
 
 	for _, test := range tests {
