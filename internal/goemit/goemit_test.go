@@ -138,3 +138,25 @@ func TestNilable(t *testing.T) {
 		})
 	}
 }
+
+func TestEmitDepthCheckOnlyForRecursiveDeclarations(t *testing.T) {
+	recursive, err := Emit(readCorpus(t, "recursive"), "api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := string(recursive)
+	if got := strings.Count(source, "if tangoDepth(data) > 64 {"); got != 5 {
+		t.Errorf("recursive source checks depth %d times, expected 5 (Comment, Node, Group, Folder, File)", got)
+	}
+	if !strings.Contains(source, "func tangoDepth(data []byte) int") {
+		t.Error("recursive source lacks tangoDepth")
+	}
+
+	basic, err := Emit(readCorpus(t, "basic"), "api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(basic), "tangoDepth") {
+		t.Error("basic source contains tangoDepth")
+	}
+}

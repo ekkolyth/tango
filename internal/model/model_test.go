@@ -113,3 +113,25 @@ func TestSpecContainsTemporalFindsDateBehindCycle(t *testing.T) {
 		t.Error("ContainsTemporal(A) = false, expected true")
 	}
 }
+
+func TestSpecRecursive(t *testing.T) {
+	spec := &Spec{Decls: []Decl{
+		{Name: "Self", Type: Object{Fields: []Field{{Name: "next", Type: Ref{Name: "Self"}}}}},
+		{Name: "Folder", Type: Object{Fields: []Field{{Name: "files", Type: Array{Elem: Ref{Name: "File"}}}}}},
+		{Name: "File", Type: Object{Fields: []Field{{Name: "parent", Type: Ref{Name: "Folder"}}}}},
+		{Name: "Plain", Type: Object{Fields: []Field{{Name: "file", Type: Ref{Name: "File"}}}}},
+		{Name: "Leaf", Type: Object{}},
+	}}
+
+	got := spec.Recursive()
+	for _, name := range []string{"Self", "Folder", "File"} {
+		if !got[name] {
+			t.Errorf("Recursive()[%s] = false, expected true", name)
+		}
+	}
+	for _, name := range []string{"Plain", "Leaf"} {
+		if got[name] {
+			t.Errorf("Recursive()[%s] = true, expected false", name)
+		}
+	}
+}

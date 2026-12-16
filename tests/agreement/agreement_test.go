@@ -293,3 +293,59 @@ func TestValidationNilSlices(t *testing.T) {
 		t.Errorf("issues are %q, expected %q", got, expected)
 	}
 }
+
+// commentChain nests a Comment through parent so the document is depth levels
+// deep: the innermost Comment is depth 1.
+func commentChain(depth int) json.RawMessage {
+	return json.RawMessage(strings.Repeat(`{"body":"x","parent":`, depth-1) + `{"body":"x"}` + strings.Repeat(`}`, depth-1))
+}
+
+// groupChain nests groups through children. Each group adds an object and an
+// array, so the document is 2*groups levels deep, or one more when it ends in
+// a leaf.
+func groupChain(groups int, endsInLeaf bool) json.RawMessage {
+	innermost := `{"kind":"group","children":[]}`
+	if endsInLeaf {
+		innermost = `{"kind":"leaf"}`
+		groups++
+	}
+	return json.RawMessage(strings.Repeat(`{"kind":"group","children":[`, groups-1) + innermost + strings.Repeat(`]}`, groups-1))
+}
+
+func TestDepthLimit(t *testing.T) {
+	deepUnderExtra := json.RawMessage(`{"id":1,"email":"a@b.co","deletedAt":null,"createdAt":"2024-01-15T10:30:00Z","role":"admin","tags":[],"extra":` +
+		strings.Repeat(`[`, 9000) + strings.Repeat(`]`, 9000) + `}`)
+	cases := []struct {
+		corpus  string
+		samples []sample
+	}{
+		{corpus: "recursive", samples: []sample{
+			{Name: "comment at 64", Type: "Comment", Accept: true, JSON: commentChain(64)},
+			{Name: "comment at 65", Type: "Comment", Accept: false, JSON: commentChain(65)},
+			{Name: "comment at 9000", Type: "Comment", Accept: false, JSON: commentChain(9000)},
+			{Name: "node at 64", Type: "Node", Accept: true, JSON: groupChain(32, false)},
+			{Name: "node at 65", Type: "Node", Accept: false, JSON: groupChain(32, true)},
+			{Name: "node at 4000 groups", Type: "Node", Accept: false, JSON: groupChain(4000, true)},
+		}},
+		{corpus: "basic", samples: []sample{
+			{Name: "deep undeclared property", Type: "User", Accept: true, JSON: deepUnderExtra},
+		}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.corpus, func(t *testing.T) {
+			out := generateCase(t, testCase.corpus)
+			sides := map[string][]result{
+				"go":  runGo(t, out, testCase.samples),
+				"bun": runBun(t, testCase.corpus, out, testCase.samples),
+			}
+			for side, results := range sides {
+				for index, got := range results {
+					want := testCase.samples[index]
+					if got.Accept != want.Accept {
+						t.Errorf("%s: %s: want accept=%v, got accept=%v: %s", side, want.Name, want.Accept, got.Accept, got.Error)
+					}
+				}
+			}
+		})
+	}
+}

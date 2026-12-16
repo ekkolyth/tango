@@ -31,6 +31,33 @@ const stringMapHelper = `const stringMap = <V extends z.ZodType>(value: V) =>
 
 `
 
+// depthLimitedHelper is the guard that keeps a recursive schema from recursing
+// into a value nested deeper than wire.MaxDepth. It walks the value with an
+// explicit stack, because a recursive walk would overflow the call stack on
+// the very input it exists to refuse, and it reports an ordinary issue. The
+// custom schema is piped into the real one, as stringMap does, so z.encode and
+// the input and output types are those of the schema it wraps.
+var depthLimitedHelper = fmt.Sprintf(`const depthLimited = <O, I>(schema: z.ZodType<O, I>) =>
+  z
+    .custom<I>(
+      (input) => {
+        const pending: [unknown, number][] = [[input, 0]]
+        while (pending.length > 0) {
+          const [value, depth] = pending.pop()!
+          if (typeof value !== "object" || value === null) continue
+          if (depth + 1 > %[1]d) return false
+          for (const member of Array.isArray(value) ? value : Object.values(value)) {
+            pending.push([member, depth + 1])
+          }
+        }
+        return true
+      },
+      { error: "nesting is deeper than %[1]d levels" },
+    )
+    .pipe(schema)
+
+`, wire.MaxDepth)
+
 const plainDatePattern = `^\d{4}-\d{2}-\d{2}$`
 
 var identifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
@@ -40,11 +67,15 @@ type emitter struct {
 	body strings.Builder
 	// loop members by declaration name, set by orderDecls
 	loopOf map[string]map[string]bool
+	// declarations that can reach themselves through Refs
+	recursive map[string]bool
+	// the declaration being emitted
+	current string
 }
 
 // Emit returns the TypeScript source of Zod schemas and derived types.
 func Emit(spec *model.Spec) ([]byte, error) {
-	e := &emitter{spec: spec}
+	e := &emitter{spec: spec, recursive: spec.Recursive()}
 	ordered, err := e.orderDecls()
 	if err != nil {
 		return nil, err
@@ -66,7 +97,7 @@ func Emit(spec *model.Spec) ([]byte, error) {
 func (e *emitter) codecs() string {
 	var dateTime, date, hasMap bool
 	for _, decl := range e.spec.Decls {
-		walk(decl.Type, func(t model.Type) {
+		model.Walk(decl.Type, func(t model.Type) {
 			if primitive, ok := t.(model.Primitive); ok {
 				dateTime = dateTime || primitive.Kind == model.DateTime
 				date = date || primitive.Kind == model.Date
@@ -77,6 +108,9 @@ func (e *emitter) codecs() string {
 		})
 	}
 	var out strings.Builder
+	if len(e.recursive) > 0 {
+		out.WriteString(depthLimitedHelper)
+	}
 	if hasMap {
 		out.WriteString(stringMapHelper)
 	}
@@ -117,11 +151,15 @@ func (e *emitter) codecs() string {
 }
 
 func (e *emitter) declaration(decl model.Decl) error {
+	e.current = decl.Name
 	expression, err := e.declExpr(decl)
 	if err != nil {
 		return err
 	}
 	schema := naming.TSSchema(decl.Name)
+	if e.recursive[decl.Name] {
+		fmt.Fprintf(&e.body, "const %s = %s\n", e.innerSchema(decl.Name), expression)
+	}
 	if decl.Doc != "" {
 		e.body.WriteString("/**\n")
 		for line := range strings.SplitSeq(decl.Doc, "\n") {
@@ -130,13 +168,34 @@ func (e *emitter) declaration(decl model.Decl) error {
 		}
 		e.body.WriteString(" */\n")
 	}
-	fmt.Fprintf(&e.body, "export const %s = %s\n", schema, expression)
+	if e.recursive[decl.Name] {
+		fmt.Fprintf(&e.body, "export const %s = depthLimited(%s)\n", schema, e.innerSchema(decl.Name))
+	} else {
+		fmt.Fprintf(&e.body, "export const %s = %s\n", schema, expression)
+	}
 	fmt.Fprintf(&e.body, "export type %s = z.output<typeof %s>\n", decl.Name, schema)
 	if e.spec.ContainsTemporal(decl.Type) {
 		fmt.Fprintf(&e.body, "export type %s = z.input<typeof %s>\n", naming.TSInput(decl.Name), schema)
 	}
 	e.body.WriteString("\n")
 	return nil
+}
+
+// innerSchema names the unexported schema of a recursive declaration, which the
+// exported one wraps in the depth guard. The exported names all end in Schema,
+// so one ending in Inner cannot collide with any of them.
+func (e *emitter) innerSchema(name string) string {
+	return naming.TSSchema(name) + "Inner"
+}
+
+// refSchema names the schema a reference to name reads. Inside a loop it is
+// the unguarded one, because the guard ran where the loop was entered and a
+// discriminated union needs plain object schemas for its variants.
+func (e *emitter) refSchema(name string) string {
+	if e.recursive[name] && e.loopOf[e.current][name] {
+		return e.innerSchema(name)
+	}
+	return naming.TSSchema(name)
 }
 
 func (e *emitter) declExpr(decl model.Decl) (string, error) {
@@ -153,7 +212,7 @@ func (e *emitter) declExpr(decl model.Decl) (string, error) {
 			return "", err
 		}
 		key := propertyKey(field.Name)
-		if slices.ContainsFunc(refNames(field.Type), func(name string) bool { return loop[name] }) {
+		if slices.ContainsFunc(model.RefNames(field.Type), func(name string) bool { return loop[name] }) {
 			fmt.Fprintf(&out, "  get %s() { return %s },\n", key, expression)
 		} else {
 			fmt.Fprintf(&out, "  %s: %s,\n", key, expression)
@@ -228,11 +287,11 @@ func (e *emitter) typeExpr(t model.Type, indent string) (string, error) {
 	case model.Union:
 		variants := make([]string, len(typed.Variants))
 		for index, variant := range typed.Variants {
-			variants[index] = naming.TSSchema(variant.Name)
+			variants[index] = e.refSchema(variant.Name)
 		}
 		return "z.discriminatedUnion(" + quote(typed.Discriminator) + ", [" + strings.Join(variants, ", ") + "])", nil
 	case model.Ref:
-		return naming.TSSchema(typed.Name), nil
+		return e.refSchema(typed.Name), nil
 	}
 	return "", fmt.Errorf("cannot emit TypeScript for %T", t)
 }
@@ -325,34 +384,4 @@ func propertyKey(name string) string {
 		return name
 	}
 	return quote(name)
-}
-
-// walk calls visit on t and every type nested inside it, without following Refs.
-func walk(t model.Type, visit func(model.Type)) {
-	visit(t)
-	switch typed := t.(type) {
-	case model.Array:
-		walk(typed.Elem, visit)
-	case model.Map:
-		walk(typed.Value, visit)
-	case model.Object:
-		for _, field := range typed.Fields {
-			walk(field.Type, visit)
-		}
-	case model.Union:
-		for _, variant := range typed.Variants {
-			walk(variant, visit)
-		}
-	}
-}
-
-// refNames lists the declarations t names, in order of appearance.
-func refNames(t model.Type) []string {
-	var names []string
-	walk(t, func(nested model.Type) {
-		if ref, ok := nested.(model.Ref); ok {
-			names = append(names, ref.Name)
-		}
-	})
-	return names
 }

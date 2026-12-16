@@ -23,11 +23,12 @@ type emitter struct {
 	std       map[string]bool
 	helpers   map[string]bool
 	patterns  []string
+	recursive map[string]bool
 }
 
 // Emit returns gofmt-formatted Go source for package pkg.
 func Emit(spec *model.Spec, pkg string) ([]byte, error) {
-	e := &emitter{spec: spec}
+	e := &emitter{spec: spec, recursive: spec.Recursive()}
 	for _, decl := range spec.Decls {
 		if err := e.declaration(decl); err != nil {
 			return nil, err

@@ -54,6 +54,33 @@ var helpers = []helper{
 }`,
 	},
 	{
+		name: "tangoDepth",
+		source: `// tangoDepth is how deeply data nests: a scalar is 0, an object or array is 1
+// plus its deepest member, and an empty one is 1. It scans the bytes once,
+// skipping strings, and builds nothing.
+func tangoDepth(data []byte) int {
+	depth, deepest := 0, 0
+	inString, escaped := false, false
+	for _, char := range data {
+		switch {
+		case escaped:
+			escaped = false
+		case inString:
+			escaped = char == '\\'
+			inString = char != '"'
+		case char == '"':
+			inString = true
+		case char == '{' || char == '[':
+			depth++
+			deepest = max(deepest, depth)
+		case char == '}' || char == ']':
+			depth--
+		}
+	}
+	return deepest
+}`,
+	},
+	{
 		name:    "tangoIsNull",
 		imports: []string{"bytes", "encoding/json"},
 		source: `func tangoIsNull(raw json.RawMessage) bool {
@@ -271,6 +298,18 @@ func (e *emitter) helperSource() string {
 	return source.String()
 }
 
+// depthCheck writes the first statements of the decoder of a declaration in a
+// reference loop: refuse data nested deeper than the limit before decoding any
+// of it. zero is the value the decoder returns with the error.
+func (e *emitter) depthCheck(decl model.Decl, zero string) {
+	if !e.recursive[decl.Name] {
+		return
+	}
+	e.useHelper("tangoDepth")
+	e.use("errors")
+	fmt.Fprintf(&e.body, "if tangoDepth(data) > %[1]d {\nreturn %[2]serrors.New(\"nesting is deeper than %[1]d levels\")\n}\n", wire.MaxDepth, zero)
+}
+
 // jsonMethods writes the UnmarshalJSON and MarshalJSON of a declared type.
 func (e *emitter) jsonMethods(decl model.Decl) error {
 	switch typed := decl.Type.(type) {
@@ -309,7 +348,9 @@ func (e *emitter) definedJSON(decl model.Decl) error {
 		return err
 	}
 	e.use("encoding/json")
-	fmt.Fprintf(&e.body, "func (v *%s) UnmarshalJSON(data []byte) error {\nvar value %s\n", decl.Name, underlying)
+	fmt.Fprintf(&e.body, "func (v *%s) UnmarshalJSON(data []byte) error {\n", decl.Name)
+	e.depthCheck(decl, "")
+	fmt.Fprintf(&e.body, "var value %s\n", underlying)
 	if err := e.decodeInto(&e.body, decl.Type, "data", "value", `""`, 0); err != nil {
 		return err
 	}
@@ -338,6 +379,7 @@ func (e *emitter) objectJSON(decl model.Decl, object model.Object) error {
 	e.use("encoding/json")
 	e.useHelper("tangoObject")
 	fmt.Fprintf(&e.body, "func (v *%s) UnmarshalJSON(data []byte) error {\n", decl.Name)
+	e.depthCheck(decl, "")
 	if len(object.Fields) == 0 {
 		fmt.Fprintf(&e.body, "if _, err := tangoObject(data); err != nil {\nreturn err\n}\n*v = %s{}\nreturn nil\n}\n\n", decl.Name)
 	} else {

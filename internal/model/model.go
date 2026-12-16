@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 type Pos struct{ Line, Col int }
 
 type Spec struct{ Decls []Decl } // in spec order
@@ -73,6 +75,122 @@ func (s *Spec) containsTemporal(t Type, visited map[string]bool) bool {
 		return found && s.containsTemporal(decl.Type, visited)
 	}
 	return false
+}
+
+// Edges returns, for each declaration in spec order, the indexes of the
+// declarations its type names.
+func (s *Spec) Edges() [][]int {
+	indexOf := make(map[string]int, len(s.Decls))
+	for index, decl := range s.Decls {
+		indexOf[decl.Name] = index
+	}
+	edges := make([][]int, len(s.Decls))
+	for index, decl := range s.Decls {
+		for _, name := range RefNames(decl.Type) {
+			if target, found := indexOf[name]; found {
+				edges[index] = append(edges[index], target)
+			}
+		}
+	}
+	return edges
+}
+
+// Recursive returns the names of the declarations that can reach themselves
+// through Refs: those in a reference loop and those that name themselves.
+func (s *Spec) Recursive() map[string]bool {
+	edges := s.Edges()
+	recursive := map[string]bool{}
+	for _, members := range StronglyConnected(edges) {
+		if len(members) > 1 || slices.Contains(edges[members[0]], members[0]) {
+			for _, member := range members {
+				recursive[s.Decls[member].Name] = true
+			}
+		}
+	}
+	return recursive
+}
+
+// Walk calls visit on t and every type nested inside it, without following Refs.
+func Walk(t Type, visit func(Type)) {
+	visit(t)
+	switch typed := t.(type) {
+	case Array:
+		Walk(typed.Elem, visit)
+	case Map:
+		Walk(typed.Value, visit)
+	case Object:
+		for _, field := range typed.Fields {
+			Walk(field.Type, visit)
+		}
+	case Union:
+		for _, variant := range typed.Variants {
+			Walk(variant, visit)
+		}
+	}
+}
+
+// RefNames lists the declarations t names, in order of appearance.
+func RefNames(t Type) []string {
+	var names []string
+	Walk(t, func(nested Type) {
+		if ref, ok := nested.(Ref); ok {
+			names = append(names, ref.Name)
+		}
+	})
+	return names
+}
+
+// StronglyConnected returns the strongly connected components of the graph,
+// each sorted ascending. A node with no cycle through it is its own component.
+func StronglyConnected(edges [][]int) [][]int {
+	count := len(edges)
+	const unvisited = -1
+	index := make([]int, count)
+	lowLink := make([]int, count)
+	onStack := make([]bool, count)
+	for node := range index {
+		index[node] = unvisited
+	}
+	var stack []int
+	var components [][]int
+	next := 0
+
+	var visit func(node int)
+	visit = func(node int) {
+		index[node], lowLink[node] = next, next
+		next++
+		stack = append(stack, node)
+		onStack[node] = true
+		for _, target := range edges[node] {
+			if index[target] == unvisited {
+				visit(target)
+				lowLink[node] = min(lowLink[node], lowLink[target])
+			} else if onStack[target] {
+				lowLink[node] = min(lowLink[node], index[target])
+			}
+		}
+		if lowLink[node] != index[node] {
+			return
+		}
+		var component []int
+		for {
+			top := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			onStack[top] = false
+			component = append(component, top)
+			if top == node {
+				break
+			}
+		}
+		slices.Sort(component)
+		components = append(components, component)
+	}
+	for node := range edges {
+		if index[node] == unvisited {
+			visit(node)
+		}
+	}
+	return components
 }
 
 type Decl struct {

@@ -36,3 +36,9 @@ func TestDateTimePattern(t *testing.T) {
 		})
 	}
 }
+
+func TestMaxDepth(t *testing.T) {
+	if MaxDepth != 64 {
+		t.Errorf("MaxDepth = %d, expected 64", MaxDepth)
+	}
+}

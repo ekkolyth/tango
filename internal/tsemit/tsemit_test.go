@@ -153,3 +153,30 @@ func TestStringLengthUsesZodCodePointChecks(t *testing.T) {
 		t.Error("source counts string length in UTF-16 units")
 	}
 }
+
+func TestEmitDepthGuardOnlyForRecursiveDeclarations(t *testing.T) {
+	recursive := emitString(t, readCorpus(t, "recursive"))
+	for _, want := range []string{
+		"const depthLimited = ",
+		"nesting is deeper than 64 levels",
+		"const commentSchemaInner = z.object({",
+		"get parent() { return commentSchemaInner.nullish() }",
+		"export const commentSchema = depthLimited(commentSchemaInner)",
+		"const nodeSchemaInner = z.discriminatedUnion(\"kind\", [leafSchema, groupSchemaInner])",
+		"export const nodeSchema = depthLimited(nodeSchemaInner)",
+	} {
+		if !strings.Contains(recursive, want) {
+			t.Errorf("recursive source lacks %q", want)
+		}
+	}
+	if strings.Contains(recursive, "export const leafSchema = depthLimited") {
+		t.Error("leafSchema is not recursive but is wrapped in the depth guard")
+	}
+
+	basic := emitString(t, readCorpus(t, "basic"))
+	for _, unwanted := range []string{"depthLimited", "SchemaInner"} {
+		if strings.Contains(basic, unwanted) {
+			t.Errorf("basic source contains %q", unwanted)
+		}
+	}
+}

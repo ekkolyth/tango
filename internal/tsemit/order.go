@@ -13,20 +13,9 @@ import (
 // loop-internal fields through getters.
 func (e *emitter) orderDecls() ([]model.Decl, error) {
 	decls := e.spec.Decls
-	indexOf := make(map[string]int, len(decls))
-	for index, decl := range decls {
-		indexOf[decl.Name] = index
-	}
-	edges := make([][]int, len(decls))
-	for index, decl := range decls {
-		for _, name := range refNames(decl.Type) {
-			if target, found := indexOf[name]; found {
-				edges[index] = append(edges[index], target)
-			}
-		}
-	}
+	edges := e.spec.Edges()
 
-	groups := stronglyConnected(edges)
+	groups := model.StronglyConnected(edges)
 	groupOf := make([]int, len(decls))
 	for group, members := range groups {
 		for _, member := range members {
@@ -123,57 +112,4 @@ func (e *emitter) orderLoop(members []int, edges [][]int) ([]model.Decl, error) 
 		}
 	}
 	return ordered, nil
-}
-
-// stronglyConnected returns the strongly connected components of the graph,
-// each sorted ascending. A node with no cycle through it is its own component.
-func stronglyConnected(edges [][]int) [][]int {
-	count := len(edges)
-	const unvisited = -1
-	index := make([]int, count)
-	lowLink := make([]int, count)
-	onStack := make([]bool, count)
-	for node := range index {
-		index[node] = unvisited
-	}
-	var stack []int
-	var components [][]int
-	next := 0
-
-	var visit func(node int)
-	visit = func(node int) {
-		index[node], lowLink[node] = next, next
-		next++
-		stack = append(stack, node)
-		onStack[node] = true
-		for _, target := range edges[node] {
-			if index[target] == unvisited {
-				visit(target)
-				lowLink[node] = min(lowLink[node], lowLink[target])
-			} else if onStack[target] {
-				lowLink[node] = min(lowLink[node], index[target])
-			}
-		}
-		if lowLink[node] != index[node] {
-			return
-		}
-		var component []int
-		for {
-			top := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			onStack[top] = false
-			component = append(component, top)
-			if top == node {
-				break
-			}
-		}
-		slices.Sort(component)
-		components = append(components, component)
-	}
-	for node := range edges {
-		if index[node] == unvisited {
-			visit(node)
-		}
-	}
-	return components
 }

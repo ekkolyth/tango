@@ -19,6 +19,9 @@ type Comment struct {
 }
 
 func (v *Comment) UnmarshalJSON(data []byte) error {
+	if tangoDepth(data) > 64 {
+		return errors.New("nesting is deeper than 64 levels")
+	}
 	fields, err := tangoObject(data)
 	if err != nil {
 		return err
@@ -152,6 +155,9 @@ func (Leaf) isNode() {}
 func (Group) isNode() {}
 
 func UnmarshalNode(data []byte) (Node, error) {
+	if tangoDepth(data) > 64 {
+		return nil, errors.New("nesting is deeper than 64 levels")
+	}
 	fields, err := tangoObject(data)
 	if err != nil {
 		return nil, err
@@ -250,6 +256,9 @@ type Group struct {
 }
 
 func (v *Group) UnmarshalJSON(data []byte) error {
+	if tangoDepth(data) > 64 {
+		return errors.New("nesting is deeper than 64 levels")
+	}
 	fields, err := tangoObject(data)
 	if err != nil {
 		return err
@@ -388,6 +397,9 @@ type Folder struct {
 }
 
 func (v *Folder) UnmarshalJSON(data []byte) error {
+	if tangoDepth(data) > 64 {
+		return errors.New("nesting is deeper than 64 levels")
+	}
 	fields, err := tangoObject(data)
 	if err != nil {
 		return err
@@ -498,6 +510,9 @@ type File struct {
 }
 
 func (v *File) UnmarshalJSON(data []byte) error {
+	if tangoDepth(data) > 64 {
+		return errors.New("nesting is deeper than 64 levels")
+	}
 	fields, err := tangoObject(data)
 	if err != nil {
 		return err
@@ -611,6 +626,31 @@ func tangoArray(data []byte) ([]json.RawMessage, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+// tangoDepth is how deeply data nests: a scalar is 0, an object or array is 1
+// plus its deepest member, and an empty one is 1. It scans the bytes once,
+// skipping strings, and builds nothing.
+func tangoDepth(data []byte) int {
+	depth, deepest := 0, 0
+	inString, escaped := false, false
+	for _, char := range data {
+		switch {
+		case escaped:
+			escaped = false
+		case inString:
+			escaped = char == '\\'
+			inString = char != '"'
+		case char == '"':
+			inString = true
+		case char == '{' || char == '[':
+			depth++
+			deepest = max(deepest, depth)
+		case char == '}' || char == ']':
+			depth--
+		}
+	}
+	return deepest
 }
 
 func tangoIsNull(raw json.RawMessage) bool {

@@ -24,8 +24,9 @@ func (e *emitter) union(decl model.Decl, union model.Union) error {
 		fmt.Fprintf(&e.body, "func (%s) %s() {}\n\n", variant.Name, marker)
 	}
 
-	fmt.Fprintf(&e.body, "func %s(data []byte) (%s, error) {\nfields, err := tangoObject(data)\nif err != nil {\nreturn nil, err\n}\n",
-		naming.GoUnionDecoder(decl.Name), decl.Name)
+	fmt.Fprintf(&e.body, "func %s(data []byte) (%s, error) {\n", naming.GoUnionDecoder(decl.Name), decl.Name)
+	e.depthCheck(decl, "nil, ")
+	e.body.WriteString("fields, err := tangoObject(data)\nif err != nil {\nreturn nil, err\n}\n")
 	fmt.Fprintf(&e.body, "raw, present := fields[%[1]s]\nif !present {\nreturn nil, tangoAt(%[1]s, errors.New(%[2]s))\n}\n",
 		property, strconv.Quote(fmt.Sprintf("missing required property %q", union.Discriminator)))
 	fmt.Fprintf(&e.body, "tag, err := tangoString(raw)\nif err != nil {\nreturn nil, tangoAt(%s, err)\n}\nswitch tag {\n", property)

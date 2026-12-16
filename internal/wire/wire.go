@@ -11,3 +11,8 @@ const (
 	MaxSafeInteger = 9007199254740991
 	MinSafeInteger = -9007199254740991
 )
+
+// MaxDepth is the deepest nesting of a JSON value that a recursive type
+// accepts. A scalar is depth 0, an object or array is 1 plus its deepest
+// member, and an empty one is 1.
+const MaxDepth = 64
