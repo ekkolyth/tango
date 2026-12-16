@@ -168,6 +168,10 @@ func (v *Stamp) UnmarshalJSON(data []byte) error {
 }
 
 func (v Stamp) MarshalJSON() ([]byte, error) {
+	value := time.Time(v)
+	if err := tangoCheckDateTime(value); err != nil {
+		return nil, tangoAt("", err)
+	}
 	return json.Marshal(time.Time(v))
 }
 
@@ -1179,6 +1183,390 @@ func (v Index) Validate() error {
 	return &tango.ValidationError{Issues: issues}
 }
 
+type Timeline []time.Time
+
+func (v *Timeline) UnmarshalJSON(data []byte) error {
+	var value []time.Time
+	{
+		items0, err := tangoArray(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		elements0 := make([]time.Time, len(items0))
+		for index0, item0 := range items0 {
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%d]", "", index0), errors.New("must not be null"))
+			}
+			{
+				decoded1, err := tangoDateTime(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%d]", "", index0), err)
+				}
+				elements0[index0] = decoded1
+			}
+		}
+		value = elements0
+	}
+	*v = Timeline(value)
+	return nil
+}
+
+func (v Timeline) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("[]"), nil
+	}
+	value := []time.Time(v)
+	for index0, item0 := range value {
+		elementPath0 := fmt.Sprintf("%s[%d]", "", index0)
+		if err := tangoCheckDateTime(item0); err != nil {
+			return nil, tangoAt(elementPath0, err)
+		}
+	}
+	return json.Marshal([]time.Time(v))
+}
+
+func (v Timeline) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Timeline) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
+type Moments map[string]time.Time
+
+func (v *Moments) UnmarshalJSON(data []byte) error {
+	var value map[string]time.Time
+	{
+		entries0, err := tangoObject(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		values0 := make(map[string]time.Time, len(entries0))
+		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+			item0 := entries0[key0]
+			if key0 == "__proto__" {
+				return tangoAt("", errors.New(`key "__proto__" is not allowed`))
+			}
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
+			}
+			var value0 time.Time
+			{
+				decoded1, err := tangoDateTime(item0)
+				if err != nil {
+					return tangoAt(fmt.Sprintf("%s[%q]", "", key0), err)
+				}
+				value0 = decoded1
+			}
+			values0[key0] = value0
+		}
+		value = values0
+	}
+	*v = Moments(value)
+	return nil
+}
+
+func (v Moments) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("{}"), nil
+	}
+	value := map[string]time.Time(v)
+	for _, key0 := range slices.Sorted(maps.Keys(value)) {
+		item0 := value[key0]
+		elementPath0 := fmt.Sprintf("%s[%q]", "", key0)
+		if err := tangoCheckDateTime(item0); err != nil {
+			return nil, tangoAt(elementPath0, err)
+		}
+	}
+	return json.Marshal(map[string]time.Time(v))
+}
+
+func (v Moments) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Moments) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
+type Visit struct {
+	At      time.Time                 `json:"at"`
+	History []time.Time               `json:"history,omitzero"`
+	ByName  map[string]time.Time      `json:"byName,omitzero"`
+	Seen    tango.Nullable[time.Time] `json:"seen,omitzero"`
+	Last    *time.Time                `json:"last,omitzero"`
+	Stamps  []Stamp                   `json:"stamps,omitzero"`
+}
+
+func (v *Visit) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Visit
+	{
+		raw, present := fields["at"]
+		if !present {
+			return tangoAt("at", errors.New("missing required property \"at\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("at", errors.New("property \"at\" must not be null"))
+		}
+		{
+			decoded0, err := tangoDateTime(raw)
+			if err != nil {
+				return tangoAt("at", err)
+			}
+			result.At = decoded0
+		}
+	}
+	{
+		raw, present := fields["history"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("history", errors.New("property \"history\" must not be null"))
+			}
+			{
+				items0, err := tangoArray(raw)
+				if err != nil {
+					return tangoAt("history", err)
+				}
+				elements0 := make([]time.Time, len(items0))
+				for index0, item0 := range items0 {
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%d]", "history", index0), errors.New("must not be null"))
+					}
+					{
+						decoded1, err := tangoDateTime(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%d]", "history", index0), err)
+						}
+						elements0[index0] = decoded1
+					}
+				}
+				result.History = elements0
+			}
+		}
+	}
+	{
+		raw, present := fields["byName"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("byName", errors.New("property \"byName\" must not be null"))
+			}
+			{
+				entries0, err := tangoObject(raw)
+				if err != nil {
+					return tangoAt("byName", err)
+				}
+				values0 := make(map[string]time.Time, len(entries0))
+				for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+					item0 := entries0[key0]
+					if key0 == "__proto__" {
+						return tangoAt("byName", errors.New(`key "__proto__" is not allowed`))
+					}
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New("must not be null"))
+					}
+					var value0 time.Time
+					{
+						decoded1, err := tangoDateTime(item0)
+						if err != nil {
+							return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), err)
+						}
+						value0 = decoded1
+					}
+					values0[key0] = value0
+				}
+				result.ByName = values0
+			}
+		}
+	}
+	{
+		raw, present := fields["seen"]
+		if present {
+			if tangoIsNull(raw) {
+				result.Seen = tango.NewNullNullable[time.Time]()
+			} else {
+				var value time.Time
+				{
+					decoded0, err := tangoDateTime(raw)
+					if err != nil {
+						return tangoAt("seen", err)
+					}
+					value = decoded0
+				}
+				result.Seen = tango.NewNullableWithValue(value)
+			}
+		}
+	}
+	{
+		raw, present := fields["last"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("last", errors.New("property \"last\" must not be null"))
+			}
+			var value time.Time
+			{
+				decoded0, err := tangoDateTime(raw)
+				if err != nil {
+					return tangoAt("last", err)
+				}
+				value = decoded0
+			}
+			result.Last = &value
+		}
+	}
+	{
+		raw, present := fields["stamps"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("stamps", errors.New("property \"stamps\" must not be null"))
+			}
+			{
+				items0, err := tangoArray(raw)
+				if err != nil {
+					return tangoAt("stamps", err)
+				}
+				elements0 := make([]Stamp, len(items0))
+				for index0, item0 := range items0 {
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%d]", "stamps", index0), errors.New("must not be null"))
+					}
+					if err := elements0[index0].UnmarshalJSON(item0); err != nil {
+						return tangoAt(fmt.Sprintf("%s[%d]", "stamps", index0), err)
+					}
+				}
+				result.Stamps = elements0
+			}
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Visit) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	{
+		if err := tangoCheckDateTime(v.At); err != nil {
+			if failure == nil {
+				failure = tangoAt("at", err)
+			}
+		}
+	}
+	write("at", v.At)
+	{
+		for index0, item0 := range v.History {
+			elementPath0 := fmt.Sprintf("%s[%d]", "history", index0)
+			if err := tangoCheckDateTime(item0); err != nil {
+				if failure == nil {
+					failure = tangoAt(elementPath0, err)
+				}
+			}
+		}
+	}
+	if v.History != nil {
+		write("history", v.History)
+	}
+	{
+		for _, key0 := range slices.Sorted(maps.Keys(v.ByName)) {
+			item0 := v.ByName[key0]
+			elementPath0 := fmt.Sprintf("%s[%q]", "byName", key0)
+			if err := tangoCheckDateTime(item0); err != nil {
+				if failure == nil {
+					failure = tangoAt(elementPath0, err)
+				}
+			}
+		}
+	}
+	if v.ByName != nil {
+		write("byName", v.ByName)
+	}
+	{
+		if fieldValue, present := v.Seen.Get(); present {
+			if err := tangoCheckDateTime(fieldValue); err != nil {
+				if failure == nil {
+					failure = tangoAt("seen", err)
+				}
+			}
+		}
+	}
+	if v.Seen.IsSpecified() {
+		write("seen", v.Seen)
+	}
+	{
+		if v.Last != nil {
+			fieldValue := *v.Last
+			if err := tangoCheckDateTime(fieldValue); err != nil {
+				if failure == nil {
+					failure = tangoAt("last", err)
+				}
+			}
+		}
+	}
+	if v.Last != nil {
+		write("last", v.Last)
+	}
+	if v.Stamps != nil {
+		write("stamps", v.Stamps)
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
+func (v Visit) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "stamps")
+		if v.Stamps != nil {
+			for index0, item0 := range v.Stamps {
+				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
+				item0.tangoValidate(elementPath0, issues)
+			}
+		}
+	}
+}
+
+func (v Visit) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
 func tangoObject(data []byte) (map[string]json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -1298,6 +1686,14 @@ func tangoDateTime(raw json.RawMessage) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("date-time %q is outside the years 0000 to 9999", text)
 	}
 	return parsed, nil
+}
+
+// same year rule and wording as tangoDateTime, for a value about to be written
+func tangoCheckDateTime(value time.Time) error {
+	if year := value.UTC().Year(); year < 0 || year > 9999 {
+		return fmt.Errorf("date-time %q is outside the years 0000 to 9999", value.Format(time.RFC3339Nano))
+	}
+	return nil
 }
 
 // tangoPathError carries the property path that led to a decode error

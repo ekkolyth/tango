@@ -75,3 +75,22 @@ export const indexSchema = z.object({
   extra: stringMap(itemSchema).optional(),
 })
 export type Index = z.output<typeof indexSchema>
+
+export const timelineSchema = z.array(instant)
+export type Timeline = z.output<typeof timelineSchema>
+export type TimelineInput = z.input<typeof timelineSchema>
+
+export const momentsSchema = stringMap(instant)
+export type Moments = z.output<typeof momentsSchema>
+export type MomentsInput = z.input<typeof momentsSchema>
+
+export const visitSchema = z.object({
+  at: instant,
+  history: z.array(instant).optional(),
+  byName: stringMap(instant).optional(),
+  seen: instant.nullish(),
+  last: instant.optional(),
+  stamps: z.array(stampSchema).optional(),
+})
+export type Visit = z.output<typeof visitSchema>
+export type VisitInput = z.input<typeof visitSchema>

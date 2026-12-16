@@ -28,5 +28,10 @@
   {"name": "Grid null opt", "type": "Grid", "accept": false, "json": {"rows": [], "byName": {}, "reqNull": null, "opt": null}},
   {"name": "Grid null opt row", "type": "Grid", "accept": false, "json": {"rows": [], "byName": {}, "reqNull": null, "opt": [null]}},
   {"name": "Grid null reqNull element", "type": "Grid", "accept": false, "json": {"rows": [], "byName": {}, "reqNull": [null]}},
-  {"name": "Grid null optNull value", "type": "Grid", "accept": false, "json": {"rows": [], "byName": {}, "reqNull": null, "optNull": {"a": null}}}
+  {"name": "Grid null optNull value", "type": "Grid", "accept": false, "json": {"rows": [], "byName": {}, "reqNull": null, "optNull": {"a": null}}},
+  {"name": "Visit valid", "type": "Visit", "accept": true, "json": {"at": "2024-01-15T10:30:00Z", "history": ["2024-01-15T10:30:00+02:00"], "byName": {"a": "2024-01-15T10:30:00Z"}, "seen": null}},
+  {"name": "Visit missing at", "type": "Visit", "accept": false, "json": {"history": []}},
+  {"name": "Timeline valid", "type": "Timeline", "accept": true, "json": ["2024-01-15T10:30:00Z"]},
+  {"name": "Timeline bad element", "type": "Timeline", "accept": false, "json": ["yesterday"]},
+  {"name": "Moments valid", "type": "Moments", "accept": true, "json": {"a": "2024-01-15T10:30:00Z"}}
 ]

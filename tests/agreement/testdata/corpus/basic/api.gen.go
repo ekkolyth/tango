@@ -384,7 +384,24 @@ func (v User) MarshalJSON() ([]byte, error) {
 	if v.Bio != nil {
 		write("bio", v.Bio)
 	}
+	{
+		if v.DeletedAt != nil {
+			fieldValue := *v.DeletedAt
+			if err := tangoCheckDateTime(fieldValue); err != nil {
+				if failure == nil {
+					failure = tangoAt("deletedAt", err)
+				}
+			}
+		}
+	}
 	write("deletedAt", v.DeletedAt)
+	{
+		if err := tangoCheckDateTime(v.CreatedAt); err != nil {
+			if failure == nil {
+				failure = tangoAt("createdAt", err)
+			}
+		}
+	}
 	write("createdAt", v.CreatedAt)
 	if v.Birthday != nil {
 		write("birthday", v.Birthday)
@@ -678,6 +695,14 @@ func tangoDateTime(raw json.RawMessage) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("date-time %q is outside the years 0000 to 9999", text)
 	}
 	return parsed, nil
+}
+
+// same year rule and wording as tangoDateTime, for a value about to be written
+func tangoCheckDateTime(value time.Time) error {
+	if year := value.UTC().Year(); year < 0 || year > 9999 {
+		return fmt.Errorf("date-time %q is outside the years 0000 to 9999", value.Format(time.RFC3339Nano))
+	}
+	return nil
 }
 
 // tangoPathError carries the property path that led to a decode error

@@ -223,6 +223,91 @@ func TestNilUnionEncoding(t *testing.T) {
 	}
 }
 
+const dateTimeRangeRunner = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"agreementcase/api"
+	"github.com/ekkolyth/tango"
+)
+
+func main() {
+	good := time.Date(2024, 1, 15, 10, 30, 0, 0, time.UTC)
+	edge := time.Date(9999, 12, 31, 22, 0, 0, 0, time.FixedZone("", 3600))
+	// local year in range, UTC year -1
+	low := time.Date(0, 1, 1, 0, 0, 0, 0, time.FixedZone("", 3600))
+	// local year 9999, UTC year 10000
+	high := time.Date(9999, 12, 31, 23, 0, 0, 0, time.FixedZone("", -7200))
+	values := []any{
+		api.Visit{At: good},
+		api.Visit{At: edge},
+		api.Visit{At: low},
+		api.Visit{At: good, History: []time.Time{good, high}},
+		api.Visit{At: good, ByName: map[string]time.Time{"a": good, "b": low}},
+		api.Visit{At: good, Last: &high},
+		api.Visit{At: good, Seen: tango.NewNullableWithValue(low)},
+		api.Visit{At: good, Stamps: []api.Stamp{api.Stamp(good), api.Stamp(low)}},
+		api.Timeline{good, low},
+		api.Moments{"a": high},
+		api.Stamp(high),
+		api.Stamp(good),
+	}
+	for _, value := range values {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			fmt.Println("error:", err)
+			continue
+		}
+		fmt.Println(string(encoded))
+	}
+}
+`
+
+func TestDateTimeEncodeRange(t *testing.T) {
+	dir := goModuleFor(t, generateCase(t, "named"))
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(dateTimeRangeRunner), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	command := goCommand(dir, "run", ".")
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
+	}
+	const low = `date-time "0000-01-01T00:00:00+01:00" is outside the years 0000 to 9999`
+	const high = `date-time "9999-12-31T23:00:00-02:00" is outside the years 0000 to 9999`
+	expected := []string{
+		`{"at":"2024-01-15T10:30:00Z"}`,
+		`{"at":"9999-12-31T22:00:00+01:00"}`,
+		"error: at: " + low,
+		"error: history[1]: " + high,
+		`error: byName["b"]: ` + low,
+		"error: last: " + high,
+		"error: seen: " + low,
+		"error: " + low,
+		"error: [1]: " + low,
+		`error: ["a"]: ` + high,
+		"error: " + high,
+		`"2024-01-15T10:30:00Z"`,
+	}
+	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(got) != len(expected) {
+		t.Fatalf("date-times encode as %q, expected %d lines", got, len(expected))
+	}
+	for index, line := range got {
+		if strings.HasPrefix(expected[index], "error: ") {
+			if !strings.HasPrefix(line, "error: ") || !strings.Contains(line, strings.TrimPrefix(expected[index], "error: ")) {
+				t.Errorf("value %d encodes as %q, expected an error containing %q", index, line, expected[index])
+			}
+		} else if line != expected[index] {
+			t.Errorf("value %d encodes as %q, expected %q", index, line, expected[index])
+		}
+	}
+}
+
 const validationPathsRunner = `package main
 
 import (

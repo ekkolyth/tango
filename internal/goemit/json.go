@@ -198,6 +198,17 @@ func tangoDateTime(raw json.RawMessage) (time.Time, error) {
 }`, "{{pattern}}", wire.DateTimePattern),
 	},
 	{
+		name:    "tangoCheckDateTime",
+		imports: []string{"fmt", "time"},
+		source: `// same year rule and wording as tangoDateTime, for a value about to be written
+func tangoCheckDateTime(value time.Time) error {
+	if year := value.UTC().Year(); year < 0 || year > 9999 {
+		return fmt.Errorf("date-time %q is outside the years 0000 to 9999", value.Format(time.RFC3339Nano))
+	}
+	return nil
+}`,
+	},
+	{
 		name:    "tangoIsNil",
 		imports: []string{"reflect"},
 		source: `// a nil pointer inside a union value is as absent as a nil interface
@@ -357,6 +368,12 @@ func (e *emitter) definedJSON(decl model.Decl) error {
 		e.body.WriteString("if v == nil {\nreturn []byte(\"[]\"), nil\n}\n")
 	case model.Map:
 		e.body.WriteString("if v == nil {\nreturn []byte(\"{}\"), nil\n}\n")
+	}
+	if holdsDateTime(decl.Type) {
+		fail := func(path string) string { return fmt.Sprintf("return nil, tangoAt(%s, err)\n", path) }
+		var checks bytes.Buffer
+		e.dateTimeChecks(&checks, decl.Type, "value", `""`, 0, fail)
+		fmt.Fprintf(&e.body, "value := %s(v)\n%s", underlying, checks.String())
 	}
 	if needsElementEncoder(e.spec, decl.Type) {
 		encoder, err := e.collectionEncoder(decl.Type)
@@ -597,6 +614,7 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	}
 	name := strconv.Quote(field.Name)
 	access := "v." + naming.GoField(field.Name)
+	e.fieldDateTimeCheck(field, name, access)
 	switch wrap := e.fieldWrap(field); {
 	case wrap == wrapNullable:
 		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\n", access)

@@ -78,3 +78,25 @@ components:
         extra:
           type: object
           additionalProperties: { $ref: '#/components/schemas/Item' }
+    Timeline:
+      type: array
+      items: { type: string, format: date-time }
+    Moments:
+      type: object
+      additionalProperties: { type: string, format: date-time }
+    Visit:
+      type: object
+      required: [at]
+      properties:
+        at: { type: string, format: date-time }
+        history:
+          type: array
+          items: { type: string, format: date-time }
+        byName:
+          type: object
+          additionalProperties: { type: string, format: date-time }
+        seen: { type: [string, "null"], format: date-time }
+        last: { type: string, format: date-time }
+        stamps:
+          type: array
+          items: { $ref: '#/components/schemas/Stamp' }
