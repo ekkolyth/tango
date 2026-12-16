@@ -13,7 +13,7 @@ func TestRoundTrip(t *testing.T) {
 			out := generateCase(t, name)
 			sides := map[string][]result{
 				"go":  runGo(t, out, samples),
-				"bun": runBun(t, name, out, samples),
+				"bun": runBun(t, name, samples),
 			}
 			for side, results := range sides {
 				for index, got := range results {

@@ -17,7 +17,7 @@ func TestAgreement(t *testing.T) {
 			out := generateCase(t, name)
 			sides := map[string][]result{
 				"go":  runGo(t, out, samples),
-				"bun": runBun(t, name, out, samples),
+				"bun": runBun(t, name, samples),
 			}
 			for side, results := range sides {
 				for index, got := range results {
@@ -457,7 +457,7 @@ func TestDepthLimit(t *testing.T) {
 			out := generateCase(t, testCase.corpus)
 			sides := map[string][]result{
 				"go":  runGo(t, out, testCase.samples),
-				"bun": runBun(t, testCase.corpus, out, testCase.samples),
+				"bun": runBun(t, testCase.corpus, testCase.samples),
 			}
 			for side, results := range sides {
 				for index, got := range results {

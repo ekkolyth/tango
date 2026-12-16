@@ -350,7 +350,7 @@ func requireBun(t *testing.T) {
 	}
 }
 
-func runBun(t *testing.T, name string, out caseOutput, samples []sample) []result {
+func runBun(t *testing.T, name string, samples []sample) []result {
 	t.Helper()
 	requireBun(t)
 	module, err := filepath.Abs(filepath.Join(corpusDir, name, "api.gen.ts"))
