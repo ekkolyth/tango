@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"maps"
 	"math"
 	"math/big"
 	"slices"
@@ -44,7 +45,6 @@ func (c *checker) add(pos model.Pos, format string, args ...any) {
 	c.diagnostics.Add(c.file, pos.Line, pos.Col, format, args...)
 }
 
-// walk visits every type nested in t, checking refs and bounds.
 func (c *checker) walk(t model.Type) {
 	switch typed := t.(type) {
 	case model.Ref:
@@ -88,8 +88,7 @@ func (c *checker) checkFieldNames(object model.Object) {
 	}
 }
 
-// checkConstFields refuses a const that may be absent or null. A union's
-// discriminator is reported by the union rule instead.
+// a union's discriminator is reported by the union rule instead
 func (c *checker) checkConstFields(owner string, object model.Object) {
 	for _, field := range object.Fields {
 		if _, isLiteral := field.Type.(model.Literal); !isLiteral {
@@ -142,25 +141,12 @@ func (c *checker) checkUnion(union model.Union) {
 		tags[tag] = variant.Name
 	}
 
-	if union.Mapping != nil && complete && !sameMapping(union.Mapping, tags) {
+	if union.Mapping != nil && complete && !maps.Equal(union.Mapping, tags) {
 		c.add(union.Pos, "discriminator mapping must list exactly the variants' const values")
 	}
 }
 
-func sameMapping(left, right map[string]string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for key, value := range left {
-		if right[key] != value {
-			return false
-		}
-	}
-	return true
-}
-
-// variantTag reports a problem with the variant's discriminator property and
-// returns false, or returns the tag.
+// false after reporting a problem with the discriminator property, else the tag
 func (c *checker) variantTag(union model.Union, variant model.Ref, decl model.Decl) (string, bool) {
 	switch typed := decl.Type.(type) {
 	case model.Invalid:
@@ -265,8 +251,9 @@ func (c *checker) checkNumberRule(primitive model.Primitive, name, literal strin
 			c.add(primitive.Pos, "%q is outside the range of %s", name, kindName(primitive.Kind))
 			return
 		}
-		if !number.IsInf() && !number.IsInt() {
+		if whole, ok := new(big.Rat).SetString(literal); ok && !whole.IsInt() {
 			c.add(primitive.Pos, "%q must be a whole number on an integer", name)
+			return
 		}
 		if !withinIntegerRange(primitive.Kind, number) {
 			c.add(primitive.Pos, "%q is outside the range of %s", name, kindName(primitive.Kind))
@@ -301,8 +288,7 @@ func kindName(kind model.PrimitiveKind) string {
 	return "double"
 }
 
-// requiredObjects lists the objects a declaration holds in properties that are
-// required, non-null, and a direct reference.
+// required, non-null properties that directly reference an object
 func (c *checker) requiredObjects(decl model.Decl) []string {
 	object, isObject := decl.Type.(model.Object)
 	if !isObject {
@@ -323,8 +309,7 @@ func (c *checker) requiredObjects(decl model.Decl) []string {
 	return targets
 }
 
-// objectFreeRefs lists the array, map, and union declarations a named array,
-// map, or union points at, looking through inline arrays and maps.
+// array, map, and union declarations the type points at, through inline arrays and maps
 func (c *checker) objectFreeRefs(decl model.Decl) []string {
 	var names []string
 	switch typed := decl.Type.(type) {
@@ -366,8 +351,7 @@ func refNames(t model.Type) []string {
 	return nil
 }
 
-// reportCycles reports each loop in the graph once, at the loop's first
-// declaration in spec order.
+// once per loop, at its first declaration in spec order
 func (c *checker) reportCycles(edges func(model.Decl) []string, format string) {
 	reachable := map[string]map[string]bool{}
 	for _, decl := range c.spec.Decls {

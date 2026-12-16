@@ -26,7 +26,7 @@ func check(t *testing.T, source string) diag.List {
 	return Check("api.yaml", spec)
 }
 
-// locate returns the 1-based line and column of the skip-th occurrence of marker.
+// 1-based line and column of the skip-th occurrence of marker
 func locate(t *testing.T, source, marker string, skip int) (int, int) {
 	t.Helper()
 	offset := 0
@@ -97,6 +97,21 @@ func TestCheckAccepts(t *testing.T) {
 			source: document(
 				`A: {type: object, required: [b], properties: {b: {type: array, items: {$ref: `+ref("B")+`}}}}`,
 				`B: {type: object, required: [a], properties: {a: {$ref: `+ref("A")+`}}}`,
+			),
+		},
+		{
+			name: "required cycle through a map",
+			source: document(
+				`A: {type: object, required: [bag], properties: {bag: {$ref: `+ref("Bag")+`}}}`,
+				`Bag: {type: object, additionalProperties: {$ref: `+ref("A")+`}}`,
+			),
+		},
+		{
+			name: "required cycle through a union",
+			source: document(
+				`Circle: {type: object, required: [kind, inner], properties: {kind: {type: string, const: circle}, inner: {$ref: `+ref("Shape")+`}}}`,
+				square,
+				shape,
 			),
 		},
 		{
@@ -300,6 +315,31 @@ func TestCheckRefusals(t *testing.T) {
 			marker: `{type: integer`, skip: 0, expected: `"minimum" is outside the range of int64`,
 		},
 		{
+			name:   "fractional maximum out of range reports once",
+			source: document(`T: {type: integer, format: int32, maximum: 3000000000.5}`),
+			marker: `{type: integer`, skip: 0, expected: `"maximum" must be a whole number on an integer`,
+		},
+		{
+			name:   "fractional minimum that rounds to a whole number at 256 bits",
+			source: document(`T: {type: integer, format: int32, minimum: 1.` + strings.Repeat("0", 78) + `1}`),
+			marker: `{type: integer`, skip: 0, expected: `"minimum" must be a whole number on an integer`,
+		},
+		{
+			name:   "int32 minimum out of range",
+			source: document(`T: {type: integer, format: int32, minimum: -2147483649}`),
+			marker: `{type: integer`, skip: 0, expected: `"minimum" is outside the range of int32`,
+		},
+		{
+			name:   "int32 exclusiveMinimum out of range",
+			source: document(`T: {type: integer, format: int32, exclusiveMinimum: -2147483649}`),
+			marker: `{type: integer`, skip: 0, expected: `"exclusiveMinimum" is outside the range of int32`,
+		},
+		{
+			name:   "int32 exclusiveMaximum out of range",
+			source: document(`T: {type: integer, format: int32, exclusiveMaximum: 3000000000}`),
+			marker: `{type: integer`, skip: 0, expected: `"exclusiveMaximum" is outside the range of int32`,
+		},
+		{
 			name:   "array of itself",
 			source: document(`A: {type: array, items: {$ref: ` + ref("A") + `}}`),
 			marker: `A: {`, skip: 0, expected: `"A" refers to itself without passing through an object`,
@@ -343,7 +383,8 @@ func TestCheckSkipsInvalid(t *testing.T) {
 			{Name: "a", Type: model.Ref{Name: "Broken"}, Required: true},
 			{Name: "b", Type: model.Invalid{}, Required: true},
 		}}},
-		{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "Broken"}}}},
+		{Name: "Circle", Type: model.Object{Fields: []model.Field{{Name: "kind", Type: model.Invalid{}, Required: true}}}},
+		{Name: "Shape", Type: model.Union{Discriminator: "kind", Variants: []model.Ref{{Name: "Broken"}, {Name: "Circle"}}}},
 	}}
 
 	if got := Check("api.yaml", spec); len(got) != 0 {

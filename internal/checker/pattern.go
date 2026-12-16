@@ -24,9 +24,7 @@ const (
 // the characters a backslash may precede; what JavaScript's u flag accepts
 const escapableSyntax = `^$\.*+?()[]{}|/`
 
-// unsupportedFeature names the first feature in pattern that Go's regexp and
-// JavaScript's RegExp with the u flag do not read the same way, or "" when the
-// pattern is within the shared subset.
+// first feature Go's regexp and JavaScript's u-flag RegExp read differently, or "" within the shared subset
 func unsupportedFeature(pattern string) string {
 	scan := patternScanner{text: pattern}
 	if feature := scan.run(); feature != "" {
@@ -105,7 +103,7 @@ func (s *patternScanner) run() string {
 	return ""
 }
 
-// escape consumes a backslash sequence. A lone dash is only an escape inside a class.
+// a lone dash is only an escape inside a class
 func (s *patternScanner) escape(inClass bool) string {
 	if s.pos+1 >= len(s.text) {
 		return featureSyntax
@@ -158,9 +156,6 @@ func (s *patternScanner) class() string {
 			if feature := s.escape(true); feature != "" {
 				return feature
 			}
-			if isClassEscape && afterRangeDash(s.text, s.pos-2) {
-				return featureSyntax
-			}
 			afterClassEscape = isClassEscape
 			continue
 		case char == '-' && afterClassEscape && !strings.HasPrefix(s.text[s.pos:], "-]"):
@@ -170,16 +165,6 @@ func (s *patternScanner) class() string {
 		s.pos++
 	}
 	return featureSyntax
-}
-
-// afterRangeDash reports whether the character before index is a dash that
-// closes a range, as in a-\d.
-func afterRangeDash(text string, index int) bool {
-	if index < 2 || text[index-1] != '-' {
-		return false
-	}
-	before := text[index-2]
-	return before != '[' && before != '^'
 }
 
 func (s *patternScanner) group() string {
@@ -203,7 +188,7 @@ func (s *patternScanner) group() string {
 	return featureInlineFlags
 }
 
-// counted consumes {n}, {n,} or {n,m} and any lazy marker after it.
+// {n}, {n,} or {n,m} and any lazy marker after it
 func (s *patternScanner) counted(followsGroup bool) string {
 	rest := s.rest()
 	end := strings.IndexByte(rest, '}')
@@ -236,8 +221,7 @@ func (s *patternScanner) closeGroup() {
 	}
 }
 
-// repeated records a quantifier and refuses an unbounded one on a group whose
-// body already repeats or alternates, which backtracks catastrophically in JavaScript
+// refuses an unbounded quantifier on a group whose body already repeats or alternates, which backtracks catastrophically in JavaScript
 func (s *patternScanner) repeated(unbounded, followsGroup bool) string {
 	if unbounded && followsGroup && s.closedHadRepeat {
 		return featureNestedRepeat
