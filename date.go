@@ -21,7 +21,20 @@ func (d Date) String() string {
 }
 
 func (d Date) MarshalJSON() ([]byte, error) {
+	if !isCalendarDate(d.Year, int(d.Month), d.Day) {
+		return nil, fmt.Errorf("tango: Date{Year: %d, Month: %d, Day: %d} is not a calendar date", d.Year, int(d.Month), d.Day)
+	}
 	return json.Marshal(d.String())
+}
+
+// the decoder and encoder must accept the same dates, so both go through here
+func isCalendarDate(year, month, day int) bool {
+	if year < 0 || year > 9999 {
+		return false
+	}
+	// time.Date rolls an impossible day (Feb 29 in 2023) into the next month
+	normalized := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	return normalized.Year() == year && int(normalized.Month()) == month && normalized.Day() == day
 }
 
 func (d *Date) UnmarshalJSON(data []byte) error {
@@ -41,9 +54,7 @@ func (d *Date) UnmarshalJSON(data []byte) error {
 	month, _ := strconv.Atoi(text[5:7])
 	day, _ := strconv.Atoi(text[8:10])
 
-	// time.Date rolls an impossible day (Feb 29 in 2023) into the next month
-	normalized := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
-	if normalized.Year() != year || int(normalized.Month()) != month || normalized.Day() != day {
+	if !isCalendarDate(year, month, day) {
 		return fmt.Errorf("date %q is not a real calendar date", text)
 	}
 

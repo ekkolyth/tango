@@ -2,6 +2,7 @@ package tango
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -68,6 +69,27 @@ func TestDateEncode(t *testing.T) {
 			}
 			if decoded != test.input {
 				t.Errorf("round trip = %+v, expected %+v", decoded, test.input)
+			}
+		})
+	}
+}
+
+func TestDateEncodeRejectsNonCalendarDate(t *testing.T) {
+	tests := []struct {
+		name  string
+		input Date
+	}{
+		{"zero value", Date{}},
+		{"day not in month", Date{Year: 2023, Month: time.February, Day: 30}},
+		{"year past 9999", Date{Year: 10000, Month: time.January, Day: 1}},
+		{"month out of range", Date{Year: 2024, Month: 13, Day: 1}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			encoded, err := json.Marshal(test.input)
+			if err == nil || !strings.Contains(err.Error(), "is not a calendar date") {
+				t.Fatalf("Marshal = %s, %v, expected an error containing %q", encoded, err, "is not a calendar date")
 			}
 		})
 	}
