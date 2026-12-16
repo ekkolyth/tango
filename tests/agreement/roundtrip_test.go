@@ -9,9 +9,6 @@ import (
 func TestRoundTrip(t *testing.T) {
 	for _, name := range corpusCases(t) {
 		samples := loadSamples(t, name)
-		if samples == nil {
-			continue
-		}
 		t.Run(name, func(t *testing.T) {
 			out := generateCase(t, name)
 			sides := map[string][]result{

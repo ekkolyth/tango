@@ -72,8 +72,7 @@ func generateCase(t *testing.T, name string) caseOutput {
 	return caseOutput{Spec: spec, Go: source, TS: typescript}
 }
 
-// goModuleFor writes the generated Go into a throwaway module that depends on
-// this repository through a replace directive.
+// throwaway module that depends on this repository through a replace directive
 func goModuleFor(t *testing.T, out caseOutput) string {
 	t.Helper()
 	repoRoot, err := filepath.Abs("../..")
@@ -104,8 +103,7 @@ func goModuleFor(t *testing.T, out caseOutput) string {
 	return dir
 }
 
-// goCommand builds a go invocation for a module made by goModuleFor. -mod=mod
-// keeps go from stopping to ask for a go.mod update.
+// -mod=mod keeps go from stopping to ask for a go.mod update
 func goCommand(dir string, args ...string) *exec.Cmd {
 	command := exec.Command("go", args...)
 	command.Dir = dir
@@ -146,15 +144,20 @@ func loadJSON(t *testing.T, name, file string, into any) bool {
 	return true
 }
 
-// loadSamples returns nil when the case has no samples.json.
+// a case with no samples would pass without checking anything
 func loadSamples(t *testing.T, name string) []sample {
 	t.Helper()
 	var samples []sample
-	loadJSON(t, name, "samples.json", &samples)
+	if !loadJSON(t, name, "samples.json", &samples) {
+		t.Fatalf("%s: samples.json is missing", name)
+	}
+	if len(samples) == 0 {
+		t.Fatalf("%s: samples.json is empty", name)
+	}
 	return samples
 }
 
-// loadZeroCases returns nil when the case has no zero.json.
+// nil when the case has no zero.json
 func loadZeroCases(t *testing.T, name string) []zeroCase {
 	t.Helper()
 	var cases []zeroCase
@@ -224,7 +227,6 @@ func decode(typeName string, raw json.RawMessage) (encoded []byte, err error) {
 	switch typeName {
 `
 
-// runnerSource is the main.go that decodes samples with the generated types.
 func runnerSource(out caseOutput) []byte {
 	var decodeCases, zeroCases strings.Builder
 	for _, decl := range out.Spec.Decls {
@@ -338,7 +340,6 @@ type bunCaseItem struct {
 	JSON   json.RawMessage `json:"json"`
 }
 
-// requireBun fails the test when the JS side is not installed.
 func requireBun(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("bun"); err != nil {

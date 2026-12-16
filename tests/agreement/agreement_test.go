@@ -13,9 +13,6 @@ import (
 func TestAgreement(t *testing.T) {
 	for _, name := range corpusCases(t) {
 		samples := loadSamples(t, name)
-		if samples == nil {
-			continue
-		}
 		t.Run(name, func(t *testing.T) {
 			out := generateCase(t, name)
 			sides := map[string][]result{
@@ -39,6 +36,29 @@ func TestAgreement(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDecodeErrorMessages(t *testing.T) {
+	expected := map[string]string{
+		"address empty":     `address.city: missing required property "city"`,
+		"tags null element": `tags[0]: must not be null`,
+		"scores null value": `scores["a"]: must not be null`,
+	}
+	var samples []sample
+	for _, candidate := range loadSamples(t, "basic") {
+		if _, wanted := expected[candidate.Name]; wanted {
+			samples = append(samples, candidate)
+		}
+	}
+	if len(samples) != len(expected) {
+		t.Fatalf("found %d of the %d basic samples", len(samples), len(expected))
+	}
+
+	for index, got := range runGo(t, generateCase(t, "basic"), samples) {
+		if got.Accept || got.Error != expected[samples[index].Name] {
+			t.Errorf("%s: error = %q, expected %q", samples[index].Name, got.Error, expected[samples[index].Name])
+		}
 	}
 }
 
@@ -313,15 +333,12 @@ func TestValidationNilSlices(t *testing.T) {
 	}
 }
 
-// commentChain nests a Comment through parent so the document is depth levels
-// deep: the innermost Comment is depth 1.
+// depth levels deep; the innermost Comment is depth 1
 func commentChain(depth int) json.RawMessage {
 	return json.RawMessage(strings.Repeat(`{"body":"x","parent":`, depth-1) + `{"body":"x"}` + strings.Repeat(`}`, depth-1))
 }
 
-// groupChain nests groups through children. Each group adds an object and an
-// array, so the document is 2*groups levels deep, or one more when it ends in
-// a leaf.
+// each group adds an object and an array: 2*groups levels deep, one more when it ends in a leaf
 func groupChain(groups int, endsInLeaf bool) json.RawMessage {
 	innermost := `{"kind":"group","children":[]}`
 	if endsInLeaf {

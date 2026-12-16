@@ -129,8 +129,7 @@ func sameInstant(a, b any) bool {
 	return leftErr == nil && rightErr == nil && leftTime.Equal(rightTime)
 }
 
-// equivalent reports whether a and b, decoded with UseNumber, are the same
-// value of type t under the spec's wire rules
+// a and b decoded with UseNumber are the same value of type t under the spec's wire rules
 func equivalent(spec *model.Spec, t model.Type, a, b any) bool {
 	switch typed := t.(type) {
 	case model.Primitive:
