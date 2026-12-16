@@ -10,14 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
-	"github.com/ekkolyth/tango/internal/checker"
-	"github.com/ekkolyth/tango/internal/goemit"
+	"github.com/ekkolyth/tango/internal/generate"
 	"github.com/ekkolyth/tango/internal/model"
 	"github.com/ekkolyth/tango/internal/naming"
-	"github.com/ekkolyth/tango/internal/reader"
-	"github.com/ekkolyth/tango/internal/tsemit"
 )
 
 var update = flag.Bool("update", false, "rewrite snapshot files")
@@ -53,23 +51,17 @@ func generateCase(t *testing.T, name string) caseOutput {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, diagnostics := reader.Read(path, data)
-	diagnostics = append(diagnostics, checker.Check(path, spec)...)
-	for _, diagnostic := range diagnostics.Sorted() {
+	generated, err := generate.Generate(path, data, generate.Targets{GoPackage: "api", TypeScript: true})
+	if err != nil {
+		t.Fatalf("generate.Generate(%s): %v", name, err)
+	}
+	for _, diagnostic := range generated.Diagnostics {
 		t.Errorf("%s", diagnostic)
 	}
-	if len(diagnostics) != 0 {
+	if len(generated.Diagnostics) != 0 {
 		t.FailNow()
 	}
-	source, err := goemit.Emit(spec, "api")
-	if err != nil {
-		t.Fatalf("goemit.Emit(%s): %v", name, err)
-	}
-	typescript, err := tsemit.Emit(spec)
-	if err != nil {
-		t.Fatalf("tsemit.Emit(%s): %v", name, err)
-	}
-	return caseOutput{Spec: spec, Go: source, TS: typescript}
+	return caseOutput{Spec: generated.Spec, Go: generated.Go, TS: generated.TS}
 }
 
 // throwaway module that depends on this repository through a replace directive
@@ -318,16 +310,60 @@ func runGo(t *testing.T, out caseOutput, samples []sample) []result {
 	return results
 }
 
-func runGoZero(t *testing.T, out caseOutput, typeName string) json.RawMessage {
+// builds the runner once; each call runs the binary for one type
+func buildGoZero(t *testing.T, out caseOutput) func(typeName string) json.RawMessage {
 	t.Helper()
 	dir := runnerModule(t, out)
-	var stdout, stderr bytes.Buffer
-	command := goCommand(dir, "run", ".", "-zero", typeName)
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
-		t.Fatalf("go run -zero %s failed: %v\n%s", typeName, err, stderr.String())
+	binary := filepath.Join(dir, "runner")
+	if output, err := goCommand(dir, "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("go build failed: %v\n%s", err, output)
 	}
-	return bytes.TrimSpace(stdout.Bytes())
+	return func(typeName string) json.RawMessage {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		command := exec.Command(binary, "-zero", typeName)
+		command.Stdout, command.Stderr = &stdout, &stderr
+		if err := command.Run(); err != nil {
+			t.Fatalf("runner -zero %s failed: %v\n%s", typeName, err, stderr.String())
+		}
+		return bytes.TrimSpace(stdout.Bytes())
+	}
+}
+
+// the Go and Bun results for a corpus case's samples, computed once for every test that reads them
+type caseRun struct {
+	once      sync.Once
+	completed bool
+	out       caseOutput
+	goResults []result
+	bun       []result
+}
+
+var (
+	caseRunsLock sync.Mutex
+	caseRuns     = map[string]*caseRun{}
+)
+
+func runCase(t *testing.T, name string, samples []sample) (caseOutput, []result, []result) {
+	t.Helper()
+	caseRunsLock.Lock()
+	run, found := caseRuns[name]
+	if !found {
+		run = &caseRun{}
+		caseRuns[name] = run
+	}
+	caseRunsLock.Unlock()
+
+	run.once.Do(func() {
+		run.out = generateCase(t, name)
+		run.goResults = runGo(t, run.out, samples)
+		run.bun = runBun(t, name, samples)
+		run.completed = true
+	})
+	if !run.completed {
+		t.Fatalf("%s: the first run of this case failed, see that test's output", name)
+	}
+	return run.out, run.goResults, run.bun
 }
 
 type bunInput struct {

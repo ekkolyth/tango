@@ -10,11 +10,8 @@ func TestRoundTrip(t *testing.T) {
 	for _, name := range corpusCases(t) {
 		samples := loadSamples(t, name)
 		t.Run(name, func(t *testing.T) {
-			out := generateCase(t, name)
-			sides := map[string][]result{
-				"go":  runGo(t, out, samples),
-				"bun": runBun(t, name, samples),
-			}
+			out, goResults, bunResults := runCase(t, name, samples)
+			sides := map[string][]result{"go": goResults, "bun": bunResults}
 			for side, results := range sides {
 				for index, got := range results {
 					expected := samples[index]

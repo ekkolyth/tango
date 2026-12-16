@@ -14,11 +14,8 @@ func TestAgreement(t *testing.T) {
 	for _, name := range corpusCases(t) {
 		samples := loadSamples(t, name)
 		t.Run(name, func(t *testing.T) {
-			out := generateCase(t, name)
-			sides := map[string][]result{
-				"go":  runGo(t, out, samples),
-				"bun": runBun(t, name, samples),
-			}
+			_, goResults, bunResults := runCase(t, name, samples)
+			sides := map[string][]result{"go": goResults, "bun": bunResults}
 			for side, results := range sides {
 				for index, got := range results {
 					expected := samples[index]
@@ -69,10 +66,10 @@ func TestZeroValues(t *testing.T) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
-			out := generateCase(t, name)
+			zeroOf := buildGoZero(t, generateCase(t, name))
 			for _, zero := range cases {
 				var got, expected any
-				if err := json.Unmarshal(runGoZero(t, out, zero.Type), &got); err != nil {
+				if err := json.Unmarshal(zeroOf(zero.Type), &got); err != nil {
 					t.Fatalf("%s: runner output is not JSON: %v", zero.Type, err)
 				}
 				if err := json.Unmarshal(zero.Encoded, &expected); err != nil {
@@ -121,23 +118,13 @@ func main() {
 `
 
 func TestNestedNilEncoding(t *testing.T) {
-	dir := goModuleFor(t, generateCase(t, "named"))
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(nestedNilRunner), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	command := goCommand(dir, "run", ".")
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
-		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
-	}
+	got := runGoProgram(t, "named", nestedNilRunner)
 	expected := []string{
 		`[[],["a"]]`,
 		`{"a":[]}`,
 		`{"rows":[[]],"byName":{"a":{}},"reqNull":null}`,
 		`{"rows":[],"byName":{},"opt":[[]],"reqNull":[{}],"optNull":{"a":[]},"names":[]}`,
 	}
-	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if !reflect.DeepEqual(got, expected) {
 		t.Errorf("nested nil encodes as %q, expected %q", got, expected)
 	}
@@ -182,16 +169,7 @@ func main() {
 `
 
 func TestNilUnionEncoding(t *testing.T) {
-	dir := goModuleFor(t, generateCase(t, "union"))
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(nilUnionRunner), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	command := goCommand(dir, "run", ".")
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
-		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
-	}
+	got := runGoProgram(t, "union", nilUnionRunner)
 	expected := []string{
 		`{"shapes":[]}`,
 		`{"shape":{"kind":"circle","radius":1},"backdrop":null}`,
@@ -208,7 +186,6 @@ func TestNilUnionEncoding(t *testing.T) {
 		`error: alt: must not be nil`,
 		`{"shape":{"kind":"circle","radius":1},"backdrop":null,"alt":{"kind":"square","side":2}}`,
 	}
-	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if len(got) != len(expected) {
 		t.Fatalf("nil union encodes as %q, expected %d lines", got, len(expected))
 	}
@@ -267,16 +244,7 @@ func main() {
 `
 
 func TestDateTimeEncodeRange(t *testing.T) {
-	dir := goModuleFor(t, generateCase(t, "named"))
-	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(dateTimeRangeRunner), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	command := goCommand(dir, "run", ".")
-	command.Stdout, command.Stderr = &stdout, &stderr
-	if err := command.Run(); err != nil {
-		t.Fatalf("go run failed: %v\n%s", err, stderr.String())
-	}
+	got := runGoProgram(t, "named", dateTimeRangeRunner)
 	const low = `date-time "0000-01-01T00:00:00+01:00" is outside the years 0000 to 9999`
 	const high = `date-time "9999-12-31T23:00:00-02:00" is outside the years 0000 to 9999`
 	expected := []string{
@@ -293,7 +261,6 @@ func TestDateTimeEncodeRange(t *testing.T) {
 		"error: " + high,
 		`"2024-01-15T10:30:00Z"`,
 	}
-	got := strings.Split(strings.TrimSpace(stdout.String()), "\n")
 	if len(got) != len(expected) {
 		t.Fatalf("date-times encode as %q, expected %d lines", got, len(expected))
 	}
@@ -373,7 +340,8 @@ func main() {
 }
 `
 
-func runValidationRunner(t *testing.T, caseName, source string) []string {
+// the lines a main package written into the case's generated module prints
+func runGoProgram(t *testing.T, caseName, source string) []string {
 	t.Helper()
 	dir := goModuleFor(t, generateCase(t, caseName))
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o644); err != nil {
@@ -398,7 +366,7 @@ func TestValidationPaths(t *testing.T) {
 		"shapes[0].radius\tmust be at least 1",
 		"shapes[2].side\tmust be at least 1",
 	}
-	got := runValidationRunner(t, "paths", validationPathsRunner)
+	got := runGoProgram(t, "paths", validationPathsRunner)
 	if !reflect.DeepEqual(got, expected) {
 		t.Errorf("issues are %q, expected %q", got, expected)
 	}
@@ -412,7 +380,7 @@ func TestValidationNilSlices(t *testing.T) {
 		"tags\tmust have at least 1 items",
 		"\tmust have at least 1 items",
 	}
-	got := runValidationRunner(t, "paths", validationNilRunner)
+	got := runGoProgram(t, "paths", validationNilRunner)
 	if !reflect.DeepEqual(got, expected) {
 		t.Errorf("issues are %q, expected %q", got, expected)
 	}
