@@ -8,18 +8,17 @@ import (
 
 // the Go type already has a nil value that can stand for "absent" or "null", so no pointer
 func nilable(spec *model.Spec, t model.Type) bool {
-	switch typed := t.(type) {
+	switch t.(type) {
 	case model.Array, model.Map:
 		return true
-	case model.Ref:
-		decl, found := spec.Lookup(typed.Name)
-		if !found {
-			return false
-		}
-		switch decl.Type.(type) {
-		case model.Array, model.Map, model.Union:
-			return true
-		}
+	}
+	decl, found := spec.Resolve(t)
+	if !found {
+		return false
+	}
+	switch decl.Type.(type) {
+	case model.Array, model.Map, model.Union:
+		return true
 	}
 	return false
 }

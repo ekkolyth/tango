@@ -126,8 +126,7 @@ func (v Comment) tangoValidate(path string, issues *[]tango.Issue) {
 		fieldPath := tangoJoin(path, "replies")
 		if v.Replies != nil {
 			for index0, item0 := range v.Replies {
-				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-				item0.tangoValidate(elementPath0, issues)
+				item0.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			}
 		}
 	}
@@ -363,19 +362,18 @@ func (v Group) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "children")
 		for index0, item0 := range v.Children {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			switch variant1 := item0.(type) {
 			case Leaf:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Leaf:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			case Group:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Group:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			}
 		}
@@ -489,8 +487,7 @@ func (v Folder) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "files")
 		for index0, item0 := range v.Files {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-			item0.tangoValidate(elementPath0, issues)
+			item0.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 		}
 	}
 }

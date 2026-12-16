@@ -652,8 +652,7 @@ func (v Paths) tangoValidate(path string, issues *[]tango.Issue) {
 		fieldPath := tangoJoin(path, "byName")
 		for _, key0 := range slices.Sorted(maps.Keys(v.ByName)) {
 			item0 := v.ByName[key0]
-			elementPath0 := fmt.Sprintf("%s[%q]", fieldPath, key0)
-			item0.tangoValidate(elementPath0, issues)
+			item0.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 		}
 	}
 	{
@@ -667,35 +666,32 @@ func (v Paths) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "grid")
 		for index0, item0 := range v.Grid {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			if len(item0) < 1 {
-				*issues = append(*issues, tango.Issue{Path: elementPath0, Message: "must have at least 1 items"})
+				*issues = append(*issues, tango.Issue{Path: fmt.Sprintf("%s[%d]", fieldPath, index0), Message: "must have at least 1 items"})
 			}
 		}
 	}
 	{
 		fieldPath := tangoJoin(path, "roles")
 		for index0, item0 := range v.Roles {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-			item0.tangoValidate(elementPath0, issues)
+			item0.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 		}
 	}
 	{
 		fieldPath := tangoJoin(path, "shapes")
 		for index0, item0 := range v.Shapes {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			switch variant1 := item0.(type) {
 			case Circle:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Circle:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			case Square:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Square:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			}
 		}
@@ -880,9 +876,8 @@ func (v Nils) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "grid")
 		for index0, item0 := range v.Grid {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			if len(item0) < 1 {
-				*issues = append(*issues, tango.Issue{Path: elementPath0, Message: "must have at least 1 items"})
+				*issues = append(*issues, tango.Issue{Path: fmt.Sprintf("%s[%d]", fieldPath, index0), Message: "must have at least 1 items"})
 			}
 		}
 	}

@@ -1053,8 +1053,7 @@ func (v Dict) tangoValidate(path string, issues *[]tango.Issue) {
 	value := map[string]Item(v)
 	for _, key0 := range slices.Sorted(maps.Keys(value)) {
 		item0 := value[key0]
-		elementPath0 := fmt.Sprintf("%s[%q]", path, key0)
-		item0.tangoValidate(elementPath0, issues)
+		item0.tangoValidate(fmt.Sprintf("%s[%q]", path, key0), issues)
 	}
 }
 
@@ -1167,8 +1166,7 @@ func (v Index) tangoValidate(path string, issues *[]tango.Issue) {
 		if v.Extra != nil {
 			for _, key0 := range slices.Sorted(maps.Keys(v.Extra)) {
 				item0 := v.Extra[key0]
-				elementPath0 := fmt.Sprintf("%s[%q]", fieldPath, key0)
-				item0.tangoValidate(elementPath0, issues)
+				item0.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 			}
 		}
 	}
@@ -1551,8 +1549,7 @@ func (v Visit) tangoValidate(path string, issues *[]tango.Issue) {
 		fieldPath := tangoJoin(path, "stamps")
 		if v.Stamps != nil {
 			for index0, item0 := range v.Stamps {
-				elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
-				item0.tangoValidate(elementPath0, issues)
+				item0.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			}
 		}
 	}

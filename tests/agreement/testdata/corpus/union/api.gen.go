@@ -269,19 +269,18 @@ func (v Roster) MarshalJSON() ([]byte, error) {
 func (v Roster) tangoValidate(path string, issues *[]tango.Issue) {
 	value := []Shape(v)
 	for index0, item0 := range value {
-		elementPath0 := fmt.Sprintf("%s[%d]", path, index0)
 		switch variant1 := item0.(type) {
 		case Circle:
-			variant1.tangoValidate(elementPath0, issues)
+			variant1.tangoValidate(fmt.Sprintf("%s[%d]", path, index0), issues)
 		case *Circle:
 			if variant1 != nil {
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", path, index0), issues)
 			}
 		case Square:
-			variant1.tangoValidate(elementPath0, issues)
+			variant1.tangoValidate(fmt.Sprintf("%s[%d]", path, index0), issues)
 		case *Square:
 			if variant1 != nil {
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", path, index0), issues)
 			}
 		}
 	}
@@ -490,19 +489,18 @@ func (v Drawing) tangoValidate(path string, issues *[]tango.Issue) {
 	{
 		fieldPath := tangoJoin(path, "shapes")
 		for index0, item0 := range v.Shapes {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			switch variant1 := item0.(type) {
 			case Circle:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Circle:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			case Square:
-				variant1.tangoValidate(elementPath0, issues)
+				variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 			case *Square:
 				if variant1 != nil {
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%d]", fieldPath, index0), issues)
 				}
 			}
 		}
@@ -531,19 +529,18 @@ func (v Drawing) tangoValidate(path string, issues *[]tango.Issue) {
 		if v.ByName != nil {
 			for _, key0 := range slices.Sorted(maps.Keys(v.ByName)) {
 				item0 := v.ByName[key0]
-				elementPath0 := fmt.Sprintf("%s[%q]", fieldPath, key0)
 				switch variant1 := item0.(type) {
 				case Circle:
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 				case *Circle:
 					if variant1 != nil {
-						variant1.tangoValidate(elementPath0, issues)
+						variant1.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 					}
 				case Square:
-					variant1.tangoValidate(elementPath0, issues)
+					variant1.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 				case *Square:
 					if variant1 != nil {
-						variant1.tangoValidate(elementPath0, issues)
+						variant1.tangoValidate(fmt.Sprintf("%s[%q]", fieldPath, key0), issues)
 					}
 				}
 			}

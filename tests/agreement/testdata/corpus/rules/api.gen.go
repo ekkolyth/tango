@@ -267,9 +267,8 @@ func (v Rules) tangoValidate(path string, issues *[]tango.Issue) {
 			*issues = append(*issues, tango.Issue{Path: fieldPath, Message: "must have at most 3 items"})
 		}
 		for index0, item0 := range v.Ids {
-			elementPath0 := fmt.Sprintf("%s[%d]", fieldPath, index0)
 			if !tangoIsUUID(item0) {
-				*issues = append(*issues, tango.Issue{Path: elementPath0, Message: "must be a UUID"})
+				*issues = append(*issues, tango.Issue{Path: fmt.Sprintf("%s[%d]", fieldPath, index0), Message: "must be a UUID"})
 			}
 		}
 	}

@@ -416,7 +416,7 @@ func (e *emitter) fieldDecode(field model.Field) error {
 	e.use("errors")
 	name := strconv.Quote(field.Name)
 	dest := "result." + naming.GoField(field.Name)
-	missing := strconv.Quote(fmt.Sprintf("missing required property %q", field.Name))
+	missing := strconv.Quote(fmt.Sprintf(missingPropertyFormat, field.Name))
 	notNull := strconv.Quote(fmt.Sprintf("property %q must not be null", field.Name))
 
 	var assign bytes.Buffer
@@ -490,6 +490,7 @@ var scalarDecoders = map[model.PrimitiveKind]string{
 // dest must be addressable; path is a Go expression for the error prefix; depth keeps nested decoder names apart
 func (e *emitter) decodeInto(out *bytes.Buffer, t model.Type, raw, dest, path string, depth int) error {
 	e.useHelper("tangoAt")
+	var decoder string
 	switch typed := t.(type) {
 	case model.Primitive:
 		if typed.Kind == model.Date {
@@ -497,26 +498,28 @@ func (e *emitter) decodeInto(out *bytes.Buffer, t model.Type, raw, dest, path st
 			fmt.Fprintf(out, "if err := %s.UnmarshalJSON(%s); err != nil {\nreturn tangoAt(%s, err)\n}\n", dest, raw, path)
 			return nil
 		}
-		decoder := scalarDecoders[typed.Kind]
+		decoder = scalarDecoders[typed.Kind]
 		e.useHelper(decoder)
-		fmt.Fprintf(out, "{\ndecoded%[1]d, err := %[2]s(%[3]s)\nif err != nil {\nreturn tangoAt(%[4]s, err)\n}\n%[5]s = decoded%[1]d\n}\n",
-			depth, decoder, raw, path, dest)
-		return nil
 	case model.Ref:
-		if union, isUnion := e.unionDecl(typed); isUnion {
-			fmt.Fprintf(out, "{\ndecoded%[1]d, err := %[2]s(%[3]s)\nif err != nil {\nreturn tangoAt(%[4]s, err)\n}\n%[5]s = decoded%[1]d\n}\n",
-				depth, naming.GoUnionDecoder(union.Name), raw, path, dest)
+		union, isUnion := unionDecl(e.spec, typed)
+		if !isUnion {
+			fmt.Fprintf(out, "if err := %s.UnmarshalJSON(%s); err != nil {\nreturn tangoAt(%s, err)\n}\n", dest, raw, path)
 			return nil
 		}
-		fmt.Fprintf(out, "if err := %s.UnmarshalJSON(%s); err != nil {\nreturn tangoAt(%s, err)\n}\n", dest, raw, path)
-		return nil
+		decoder = naming.GoUnionDecoder(union.Name)
 	case model.Array:
 		return e.decodeArray(out, typed, raw, dest, path, depth)
 	case model.Map:
 		return e.decodeMap(out, typed, raw, dest, path, depth)
+	default:
+		return fmt.Errorf("goemit: cannot decode %T", t)
 	}
-	return fmt.Errorf("goemit: cannot decode %T", t)
+	fmt.Fprintf(out, "{\ndecoded%[1]d, err := %[2]s(%[3]s)\nif err != nil {\nreturn tangoAt(%[4]s, err)\n}\n%[5]s = decoded%[1]d\n}\n",
+		depth, decoder, raw, path, dest)
+	return nil
 }
+
+const mustNotBeNil = "must not be nil"
 
 func (e *emitter) nullElement(out *bytes.Buffer, item, path string) {
 	e.useHelper("tangoIsNull")
@@ -618,7 +621,7 @@ func (e *emitter) fieldEncode(field model.Field) error {
 	switch wrap := e.fieldWrap(field); {
 	case wrap == wrapNullable:
 		fmt.Fprintf(&e.body, "if %s.IsSpecified() {\n", access)
-		_, isUnion := e.unionDecl(field.Type)
+		_, isUnion := unionDecl(e.spec, field.Type)
 		if !isCollection(field.Type) && !isUnion {
 			fmt.Fprintf(&e.body, "write(%s, %s)\n}\n", name, access)
 			return nil
@@ -626,8 +629,8 @@ func (e *emitter) fieldEncode(field model.Field) error {
 		fmt.Fprintf(&e.body, "if inner, present := %s.Get(); present {\n", access)
 		if isUnion {
 			e.use("errors")
-			fmt.Fprintf(&e.body, "if %s {\nif failure == nil {\nfailure = tangoAt(%s, errors.New(\"must not be nil\"))\n}\n} else {\nwrite(%s, inner)\n}\n",
-				e.nilCheck(field.Type, "inner"), name, name)
+			fmt.Fprintf(&e.body, "if %s {\nif failure == nil {\nfailure = tangoAt(%s, errors.New(%s))\n}\n} else {\nwrite(%s, inner)\n}\n",
+				e.nilCheck(field.Type, "inner"), name, strconv.Quote(mustNotBeNil), name)
 		} else if err := e.writeEncoded(field, name, "inner"); err != nil {
 			return err
 		}
@@ -667,7 +670,7 @@ func (e *emitter) encodeRequired(field model.Field, name, access string) error {
 		fmt.Fprintf(&e.body, "if %s == nil {\nwrite(%s, %s{})\n} else {\nwrite(%s, %s)\n}\n", access, name, goType, name, access)
 		return nil
 	}
-	if _, isUnion := e.unionDecl(field.Type); isUnion {
+	if _, isUnion := unionDecl(e.spec, field.Type); isUnion {
 		e.use("errors")
 		fmt.Fprintf(&e.body, "if %[4]s {\nif failure == nil {\nfailure = tangoAt(%[2]s, errors.New(%[3]s))\n}\n} else {\nwrite(%[2]s, %[1]s)\n}\n",
 			access, name, strconv.Quote(fmt.Sprintf("property %q is required", field.Name)), e.nilCheck(field.Type, access))
@@ -706,7 +709,7 @@ func isCollection(t model.Type) bool {
 
 // a union also counts a nil pointer to one of its variants
 func (e *emitter) nilCheck(t model.Type, access string) string {
-	if _, isUnion := e.unionDecl(t); isUnion {
+	if _, isUnion := unionDecl(e.spec, t); isUnion {
 		e.useHelper("tangoIsNil")
 		return "tangoIsNil(" + access + ")"
 	}
@@ -715,7 +718,7 @@ func (e *emitter) nilCheck(t model.Type, access string) string {
 
 // negation of nilCheck
 func (e *emitter) presentCheck(t model.Type, access string) string {
-	if _, isUnion := e.unionDecl(t); isUnion {
+	if _, isUnion := unionDecl(e.spec, t); isUnion {
 		e.useHelper("tangoIsNil")
 		return "!tangoIsNil(" + access + ")"
 	}
@@ -741,15 +744,7 @@ func holdsUnion(spec *model.Spec, t model.Type) bool {
 	if isCollection(elem) {
 		return holdsUnion(spec, elem)
 	}
-	ref, isRef := elem.(model.Ref)
-	if !isRef {
-		return false
-	}
-	decl, found := spec.Lookup(ref.Name)
-	if !found {
-		return false
-	}
-	_, isUnion := decl.Type.(model.Union)
+	_, isUnion := unionDecl(spec, elem)
 	return isUnion
 }
 
@@ -798,7 +793,7 @@ func (e *emitter) collectionEncoder(t model.Type) (string, error) {
 	} else {
 		e.useHelper("tangoIsNil")
 		e.use("errors")
-		encode = "if tangoIsNil(item) {\nreturn nil, tangoAt(" + keyPath + ", errors.New(\"must not be nil\"))\n}\nencoded, err := json.Marshal(item)\n"
+		encode = "if tangoIsNil(item) {\nreturn nil, tangoAt(" + keyPath + ", errors.New(" + strconv.Quote(mustNotBeNil) + "))\n}\nencoded, err := json.Marshal(item)\n"
 	}
 	failure := "return nil, err"
 	if unions {

@@ -125,7 +125,7 @@ func (e *emitter) validateValue(out *bytes.Buffer, t model.Type, access, path st
 }
 
 func (e *emitter) validateRef(out *bytes.Buffer, ref model.Ref, access, path string, depth int) error {
-	union, isUnion := e.unionDecl(ref)
+	union, isUnion := unionDecl(e.spec, ref)
 	if !isUnion {
 		fmt.Fprintf(out, "%s.tangoValidate(%s, issues)\n", access, path)
 		return nil
@@ -152,7 +152,7 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 		e.appendIssue(&rules, path, fmt.Sprintf("must have at most %d items", *array.MaxItems))
 		rules.WriteString("}\n")
 	}
-	elements, err := e.validateElements(array.Elem, depth)
+	elements, err := e.validateElements(array.Elem, depth, fmt.Sprintf("fmt.Sprintf(\"%%s[%%d]\", %s, index%d)", path, depth))
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 	out.Write(rules.Bytes())
 	if elements.Len() > 0 {
 		e.use("fmt")
-		fmt.Fprintf(out, "for index%[1]d, item%[1]d := range %[2]s {\nelementPath%[1]d := fmt.Sprintf(\"%%s[%%d]\", %[3]s, index%[1]d)\n", depth, access, path)
+		fmt.Fprintf(out, "for index%[1]d, item%[1]d := range %[2]s {\n", depth, access)
 		out.Write(elements.Bytes())
 		out.WriteString("}\n")
 	}
@@ -171,21 +171,21 @@ func (e *emitter) validateArray(out *bytes.Buffer, array model.Array, access, pa
 
 // sorted key order so issues come out the same on every run
 func (e *emitter) validateMap(out *bytes.Buffer, mapType model.Map, access, path string, depth int) error {
-	elements, err := e.validateElements(mapType.Value, depth)
+	elements, err := e.validateElements(mapType.Value, depth, fmt.Sprintf("fmt.Sprintf(\"%%s[%%q]\", %s, key%d)", path, depth))
 	if err != nil || elements.Len() == 0 {
 		return err
 	}
 	e.use("fmt", "maps", "slices")
-	fmt.Fprintf(out, "for _, key%[1]d := range slices.Sorted(maps.Keys(%[2]s)) {\nitem%[1]d := %[2]s[key%[1]d]\nelementPath%[1]d := fmt.Sprintf(\"%%s[%%q]\", %[3]s, key%[1]d)\n", depth, access, path)
+	fmt.Fprintf(out, "for _, key%[1]d := range slices.Sorted(maps.Keys(%[2]s)) {\nitem%[1]d := %[2]s[key%[1]d]\n", depth, access)
 	out.Write(elements.Bytes())
 	out.WriteString("}\n")
 	return nil
 }
 
-// one element of an array or map, named item<depth> with its path in elementPath<depth>
-func (e *emitter) validateElements(elem model.Type, depth int) (bytes.Buffer, error) {
+// one element of an array or map, named item<depth>; elementPath is the Go expression for its path, built where an issue needs it
+func (e *emitter) validateElements(elem model.Type, depth int, elementPath string) (bytes.Buffer, error) {
 	var elements bytes.Buffer
-	err := e.validateValue(&elements, elem, fmt.Sprintf("item%d", depth), fmt.Sprintf("elementPath%d", depth), depth+1)
+	err := e.validateValue(&elements, elem, fmt.Sprintf("item%d", depth), elementPath, depth+1)
 	return elements, err
 }
 
@@ -219,24 +219,23 @@ func (e *emitter) validatePrimitive(out *bytes.Buffer, primitive model.Primitive
 		e.appendIssue(out, path, "must match pattern "+*primitive.Pattern)
 		out.WriteString("}\n")
 	}
-	bounds := []struct {
-		limit     *model.Number
-		violation string
-		message   string
-	}{
-		{limit: primitive.Minimum, violation: "<", message: "must be at least "},
-		{limit: primitive.Maximum, violation: ">", message: "must be at most "},
-		{limit: primitive.ExclusiveMinimum, violation: "<=", message: "must be greater than "},
-		{limit: primitive.ExclusiveMaximum, violation: ">=", message: "must be less than "},
-	}
-	for _, bound := range bounds {
-		if bound.limit == nil {
+	for _, bound := range primitive.Bounds() {
+		if bound.Limit == nil {
 			continue
 		}
-		fmt.Fprintf(out, "if %s %s %s {\n", access, bound.violation, string(*bound.limit))
-		e.appendIssue(out, path, bound.message+string(*bound.limit))
+		rule := boundRules[bound.Keyword]
+		fmt.Fprintf(out, "if %s %s %s {\n", access, rule.violation, string(*bound.Limit))
+		e.appendIssue(out, path, rule.message+string(*bound.Limit))
 		out.WriteString("}\n")
 	}
+}
+
+// by model.Bound keyword: the comparison that violates the limit, and the issue text before it
+var boundRules = map[string]struct{ violation, message string }{
+	"minimum":          {violation: "<", message: "must be at least "},
+	"maximum":          {violation: ">", message: "must be at most "},
+	"exclusiveMinimum": {violation: "<=", message: "must be greater than "},
+	"exclusiveMaximum": {violation: ">=", message: "must be less than "},
 }
 
 func (e *emitter) appendIssue(out *bytes.Buffer, path, message string) {

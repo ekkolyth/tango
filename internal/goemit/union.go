@@ -8,6 +8,8 @@ import (
 	"github.com/ekkolyth/tango/internal/naming"
 )
 
+const missingPropertyFormat = "missing required property %q"
+
 // marker interface, each variant's marker method, and the decoder that picks a variant by discriminator
 func (e *emitter) union(decl model.Decl, union model.Union) error {
 	e.useHelper("tangoObject")
@@ -27,7 +29,7 @@ func (e *emitter) union(decl model.Decl, union model.Union) error {
 	e.depthCheck(decl, "nil, ")
 	e.body.WriteString("fields, err := tangoObject(data)\nif err != nil {\nreturn nil, err\n}\n")
 	fmt.Fprintf(&e.body, "raw, present := fields[%[1]s]\nif !present {\nreturn nil, tangoAt(%[1]s, errors.New(%[2]s))\n}\n",
-		property, strconv.Quote(fmt.Sprintf("missing required property %q", union.Discriminator)))
+		property, strconv.Quote(fmt.Sprintf(missingPropertyFormat, union.Discriminator)))
 	fmt.Fprintf(&e.body, "tag, err := tangoString(raw)\nif err != nil {\nreturn nil, tangoAt(%s, err)\n}\nswitch tag {\n", property)
 	for _, variant := range union.Variants {
 		tag, ok := e.spec.VariantTag(union, variant)
@@ -41,12 +43,8 @@ func (e *emitter) union(decl model.Decl, union model.Union) error {
 	return nil
 }
 
-func (e *emitter) unionDecl(t model.Type) (model.Decl, bool) {
-	ref, isRef := t.(model.Ref)
-	if !isRef {
-		return model.Decl{}, false
-	}
-	decl, found := e.spec.Lookup(ref.Name)
+func unionDecl(spec *model.Spec, t model.Type) (model.Decl, bool) {
+	decl, found := spec.Resolve(t)
 	if !found {
 		return model.Decl{}, false
 	}
@@ -62,7 +60,7 @@ func (e *emitter) literalDecode(field model.Field, literal model.Literal) {
 	name := strconv.Quote(field.Name)
 	fmt.Fprintf(&e.body, "{\nraw, present := fields[%[1]s]\nif !present {\nreturn tangoAt(%[1]s, errors.New(%[2]s))\n}\nif text, err := tangoString(raw); err != nil || text != %[3]s {\nreturn tangoAt(%[1]s, errors.New(%[4]s))\n}\n}\n",
 		name,
-		strconv.Quote(fmt.Sprintf("missing required property %q", field.Name)),
+		strconv.Quote(fmt.Sprintf(missingPropertyFormat, field.Name)),
 		strconv.Quote(literal.Value),
 		strconv.Quote(fmt.Sprintf("property %q must be %q", field.Name, literal.Value)))
 }
