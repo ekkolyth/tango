@@ -429,6 +429,9 @@ func (v *Paths) UnmarshalJSON(data []byte) error {
 			values0 := make(map[string]Item, len(entries0))
 			for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
 				item0 := entries0[key0]
+				if key0 == "__proto__" {
+					return tangoAt("byName", errors.New(`key "__proto__" is not allowed`))
+				}
 				if tangoIsNull(item0) {
 					return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New("must not be null"))
 				}

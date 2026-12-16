@@ -116,6 +116,9 @@ func (v *Scores) UnmarshalJSON(data []byte) error {
 		values0 := make(map[string]float64, len(entries0))
 		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
 			item0 := entries0[key0]
+			if key0 == "__proto__" {
+				return tangoAt("", errors.New(`key "__proto__" is not allowed`))
+			}
 			if tangoIsNull(item0) {
 				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
 			}
@@ -391,6 +394,9 @@ func (v *Groups) UnmarshalJSON(data []byte) error {
 		values0 := make(map[string][]string, len(entries0))
 		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
 			item0 := entries0[key0]
+			if key0 == "__proto__" {
+				return tangoAt("", errors.New(`key "__proto__" is not allowed`))
+			}
 			if tangoIsNull(item0) {
 				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
 			}
@@ -529,6 +535,9 @@ func (v *Grid) UnmarshalJSON(data []byte) error {
 			values0 := make(map[string]map[string]float64, len(entries0))
 			for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
 				item0 := entries0[key0]
+				if key0 == "__proto__" {
+					return tangoAt("byName", errors.New(`key "__proto__" is not allowed`))
+				}
 				if tangoIsNull(item0) {
 					return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New("must not be null"))
 				}
@@ -541,6 +550,9 @@ func (v *Grid) UnmarshalJSON(data []byte) error {
 					values1 := make(map[string]float64, len(entries1))
 					for _, key1 := range slices.Sorted(maps.Keys(entries1)) {
 						item1 := entries1[key1]
+						if key1 == "__proto__" {
+							return tangoAt(fmt.Sprintf("%s[%q]", "byName", key0), errors.New(`key "__proto__" is not allowed`))
+						}
 						if tangoIsNull(item1) {
 							return tangoAt(fmt.Sprintf("%s[%q]", fmt.Sprintf("%s[%q]", "byName", key0), key1), errors.New("must not be null"))
 						}
@@ -648,6 +660,254 @@ func (v Grid) tangoValidate(path string, issues *[]tango.Issue) {
 }
 
 func (v Grid) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
+type Item struct {
+	N int32 `json:"n"`
+}
+
+func (v *Item) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Item
+	{
+		raw, present := fields["n"]
+		if !present {
+			return tangoAt("n", errors.New("missing required property \"n\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("n", errors.New("property \"n\" must not be null"))
+		}
+		{
+			decoded0, err := tangoInt32(raw)
+			if err != nil {
+				return tangoAt("n", err)
+			}
+			result.N = decoded0
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Item) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	write("n", v.N)
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
+func (v Item) tangoValidate(path string, issues *[]tango.Issue) {
+}
+
+func (v Item) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
+type Dict map[string]Item
+
+func (v *Dict) UnmarshalJSON(data []byte) error {
+	var value map[string]Item
+	{
+		entries0, err := tangoObject(data)
+		if err != nil {
+			return tangoAt("", err)
+		}
+		values0 := make(map[string]Item, len(entries0))
+		for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+			item0 := entries0[key0]
+			if key0 == "__proto__" {
+				return tangoAt("", errors.New(`key "__proto__" is not allowed`))
+			}
+			if tangoIsNull(item0) {
+				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), errors.New("must not be null"))
+			}
+			var value0 Item
+			if err := value0.UnmarshalJSON(item0); err != nil {
+				return tangoAt(fmt.Sprintf("%s[%q]", "", key0), err)
+			}
+			values0[key0] = value0
+		}
+		value = values0
+	}
+	*v = Dict(value)
+	return nil
+}
+
+func (v Dict) MarshalJSON() ([]byte, error) {
+	if v == nil {
+		return []byte("{}"), nil
+	}
+	return func(value map[string]Item) ([]byte, error) {
+		if value == nil {
+			return []byte("{}"), nil
+		}
+		return json.Marshal(value)
+	}(map[string]Item(v))
+}
+
+func (v Dict) tangoValidate(path string, issues *[]tango.Issue) {
+	value := map[string]Item(v)
+	for _, key0 := range slices.Sorted(maps.Keys(value)) {
+		item0 := value[key0]
+		elementPath0 := fmt.Sprintf("%s[%q]", path, key0)
+		item0.tangoValidate(elementPath0, issues)
+	}
+}
+
+func (v Dict) Validate() error {
+	var issues []tango.Issue
+	v.tangoValidate("", &issues)
+	if len(issues) == 0 {
+		return nil
+	}
+	return &tango.ValidationError{Issues: issues}
+}
+
+type Index struct {
+	Entries Dict            `json:"entries"`
+	Extra   map[string]Item `json:"extra,omitzero"`
+}
+
+func (v *Index) UnmarshalJSON(data []byte) error {
+	fields, err := tangoObject(data)
+	if err != nil {
+		return err
+	}
+	var result Index
+	{
+		raw, present := fields["entries"]
+		if !present {
+			return tangoAt("entries", errors.New("missing required property \"entries\""))
+		}
+		if tangoIsNull(raw) {
+			return tangoAt("entries", errors.New("property \"entries\" must not be null"))
+		}
+		if err := result.Entries.UnmarshalJSON(raw); err != nil {
+			return tangoAt("entries", err)
+		}
+	}
+	{
+		raw, present := fields["extra"]
+		if present {
+			if tangoIsNull(raw) {
+				return tangoAt("extra", errors.New("property \"extra\" must not be null"))
+			}
+			{
+				entries0, err := tangoObject(raw)
+				if err != nil {
+					return tangoAt("extra", err)
+				}
+				values0 := make(map[string]Item, len(entries0))
+				for _, key0 := range slices.Sorted(maps.Keys(entries0)) {
+					item0 := entries0[key0]
+					if key0 == "__proto__" {
+						return tangoAt("extra", errors.New(`key "__proto__" is not allowed`))
+					}
+					if tangoIsNull(item0) {
+						return tangoAt(fmt.Sprintf("%s[%q]", "extra", key0), errors.New("must not be null"))
+					}
+					var value0 Item
+					if err := value0.UnmarshalJSON(item0); err != nil {
+						return tangoAt(fmt.Sprintf("%s[%q]", "extra", key0), err)
+					}
+					values0[key0] = value0
+				}
+				result.Extra = values0
+			}
+		}
+	}
+	*v = result
+	return nil
+}
+
+func (v Index) MarshalJSON() ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	var failure error
+	write := func(name string, value any) {
+		if failure != nil {
+			return
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			failure = tangoAt(name, err)
+			return
+		}
+		// a string always marshals
+		key, _ := json.Marshal(name)
+		if buffer.Len() > 1 {
+			buffer.WriteByte(',')
+		}
+		buffer.Write(key)
+		buffer.WriteByte(':')
+		buffer.Write(encoded)
+	}
+	write("entries", v.Entries)
+	if v.Extra != nil {
+		write("extra", v.Extra)
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
+
+func (v Index) tangoValidate(path string, issues *[]tango.Issue) {
+	{
+		fieldPath := tangoJoin(path, "entries")
+		v.Entries.tangoValidate(fieldPath, issues)
+	}
+	{
+		fieldPath := tangoJoin(path, "extra")
+		if v.Extra != nil {
+			for _, key0 := range slices.Sorted(maps.Keys(v.Extra)) {
+				item0 := v.Extra[key0]
+				elementPath0 := fmt.Sprintf("%s[%q]", fieldPath, key0)
+				item0.tangoValidate(elementPath0, issues)
+			}
+		}
+	}
+}
+
+func (v Index) Validate() error {
 	var issues []tango.Issue
 	v.tangoValidate("", &issues)
 	if len(issues) == 0 {

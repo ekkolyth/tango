@@ -14,5 +14,12 @@
   {"name": "Groups empty list", "type": "Groups", "accept": true, "json": {"a": []}},
   {"name": "Groups null list", "type": "Groups", "accept": false, "json": {"a": null}},
   {"name": "Grid nested", "type": "Grid", "accept": true, "json": {"rows": [[1], []], "byName": {"a": {}}}},
-  {"name": "Grid null row", "type": "Grid", "accept": false, "json": {"rows": [null], "byName": {}}}
+  {"name": "Grid null row", "type": "Grid", "accept": false, "json": {"rows": [null], "byName": {}}},
+  {"name": "Dict proto bad value", "type": "Dict", "accept": false, "json": {"__proto__": {"bad": 1}}},
+  {"name": "Dict proto valid value", "type": "Dict", "accept": false, "json": {"__proto__": {"n": 1}, "a": {"n": 2}}},
+  {"name": "Dict ordinary key", "type": "Dict", "accept": true, "json": {"a": {"n": 2}}},
+  {"name": "Dict empty", "type": "Dict", "accept": true, "json": {}},
+  {"name": "Index proto in named map", "type": "Index", "accept": false, "json": {"entries": {"__proto__": {"n": 1}}}},
+  {"name": "Index proto in inline map", "type": "Index", "accept": false, "json": {"entries": {}, "extra": {"__proto__": {"n": 1}}}},
+  {"name": "Index ordinary keys", "type": "Index", "accept": true, "json": {"entries": {"a": {"n": 1}}, "extra": {"b": {"n": 2}}}}
 ]

@@ -505,6 +505,8 @@ func (e *emitter) decodeMap(out *bytes.Buffer, mapType model.Map, raw, dest, pat
 	// sorted keys make which error comes first the same on every run
 	fmt.Fprintf(out, "{\nentries%[1]d, err := tangoObject(%[2]s)\nif err != nil {\nreturn tangoAt(%[3]s, err)\n}\nvalues%[1]d := make(%[4]s, len(entries%[1]d))\nfor _, key%[1]d := range slices.Sorted(maps.Keys(entries%[1]d)) {\nitem%[1]d := entries%[1]d[key%[1]d]\n",
 		depth, raw, path, goType)
+	e.use("errors")
+	fmt.Fprintf(out, "if key%d == \"__proto__\" {\nreturn tangoAt(%s, errors.New(`key \"__proto__\" is not allowed`))\n}\n", depth, path)
 	e.nullElement(out, fmt.Sprintf("item%d", depth), entryPath)
 	fmt.Fprintf(out, "var value%d %s\n", depth, valueType)
 	if err := e.decodeInto(out, mapType.Value, fmt.Sprintf("item%d", depth), fmt.Sprintf("value%d", depth), entryPath, depth+1); err != nil {

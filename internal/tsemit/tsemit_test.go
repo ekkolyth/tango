@@ -95,6 +95,20 @@ func TestEmitOmitsCodecsTheSpecDoesNotUse(t *testing.T) {
 	}
 }
 
+func TestEmitStringMapHelperOnlyWhenTheSpecHasAMap(t *testing.T) {
+	withMap := emitString(t, readCorpus(t, "named"))
+	if !strings.Contains(withMap, "const stringMap = ") {
+		t.Error("source lacks the stringMap helper")
+	}
+	if strings.Contains(withMap, "z.record(z.string(), Item") {
+		t.Error("a map bypasses the stringMap helper")
+	}
+	without := emitString(t, readCorpus(t, "union"))
+	if strings.Contains(without, "stringMap") {
+		t.Error("source has the stringMap helper without a map")
+	}
+}
+
 func patternSpec(pattern string) *model.Spec {
 	return &model.Spec{Decls: []model.Decl{{
 		Name: "Code",

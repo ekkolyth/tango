@@ -44,3 +44,19 @@ components:
           additionalProperties:
             type: object
             additionalProperties: { type: number, format: double }
+    Item:
+      type: object
+      required: [n]
+      properties:
+        n: { type: integer, format: int32 }
+    Dict:
+      type: object
+      additionalProperties: { $ref: '#/components/schemas/Item' }
+    Index:
+      type: object
+      required: [entries]
+      properties:
+        entries: { $ref: '#/components/schemas/Dict' }
+        extra:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/Item' }
