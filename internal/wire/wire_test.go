@@ -6,7 +6,7 @@ import (
 )
 
 func TestPatternsCompile(t *testing.T) {
-	for _, pattern := range []string{DateTimePattern, UUIDPattern} {
+	for _, pattern := range []string{DatePattern, DateTimePattern, UUIDPattern} {
 		if _, err := regexp.Compile(pattern); err != nil {
 			t.Errorf("pattern %q does not compile: %v", pattern, err)
 		}

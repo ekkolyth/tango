@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ekkolyth/tango/internal/wire"
 )
 
 func TestDateDecode(t *testing.T) {
@@ -92,5 +94,11 @@ func TestDateEncodeRejectsNonCalendarDate(t *testing.T) {
 				t.Fatalf("Marshal = %s, %v, expected an error containing %q", encoded, err, "is not a calendar date")
 			}
 		})
+	}
+}
+
+func TestDatePatternMatchesWire(t *testing.T) {
+	if datePattern.String() != wire.DatePattern {
+		t.Errorf("datePattern = %q, expected wire.DatePattern %q", datePattern.String(), wire.DatePattern)
 	}
 }
