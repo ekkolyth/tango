@@ -191,3 +191,35 @@ func TestRunRejectsInvalidPackageName(t *testing.T) {
 		}
 	}
 }
+
+func TestRunKeepsExistingOutputWhenAnotherWriteFails(t *testing.T) {
+	root := t.TempDir()
+	goDir := filepath.Join(root, "a-go", "api")
+	tsDir := filepath.Join(root, "z-ts")
+	for _, dir := range []string{goDir, tsDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(goDir, "api.gen.go")
+	if err := os.WriteFile(target, []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(tsDir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(tsDir, 0o755) })
+	var stderr bytes.Buffer
+
+	code := Run(Options{SpecPath: writeSpec(t, validSpec), GoDir: goDir, TSDir: tsDir}, &stderr)
+
+	if code != 1 {
+		t.Errorf("Run = %d, expected 1; stderr %q", code, stderr.String())
+	}
+	if source, _ := os.ReadFile(target); string(source) != "stale" {
+		t.Errorf("existing output changed to %.80q", source)
+	}
+	if entries, _ := os.ReadDir(goDir); len(entries) != 1 {
+		t.Errorf("temp file left behind: %d entries", len(entries))
+	}
+}

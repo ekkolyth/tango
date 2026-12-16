@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/token"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -65,8 +66,33 @@ func Run(opts Options, stderr io.Writer) int {
 		outputs[filepath.Join(opts.TSDir, baseName+".gen.ts")] = source
 	}
 
-	for _, path := range sortedKeys(outputs) {
-		if err := writeFile(path, outputs[path]); err != nil {
+	return writeAll(outputs, stderr)
+}
+
+// every file is written to a temp file before any is renamed into place, so a
+// failed write leaves the outputs of the previous run untouched
+func writeAll(outputs map[string][]byte, stderr io.Writer) int {
+	type staged struct{ temp, path string }
+	var pending []staged
+	discard := func() {
+		for _, file := range pending {
+			os.Remove(file.temp)
+		}
+	}
+
+	paths := slices.Sorted(maps.Keys(outputs))
+	for _, path := range paths {
+		temp, err := stageFile(path, outputs[path])
+		if err != nil {
+			discard()
+			fmt.Fprintf(stderr, "tango: %v\n", err)
+			return 1
+		}
+		pending = append(pending, staged{temp: temp, path: path})
+	}
+	for _, file := range pending {
+		if err := os.Rename(file.temp, file.path); err != nil {
+			discard()
 			fmt.Fprintf(stderr, "tango: %v\n", err)
 			return 1
 		}
@@ -74,35 +100,27 @@ func Run(opts Options, stderr io.Writer) int {
 	return 0
 }
 
-func sortedKeys(outputs map[string][]byte) []string {
-	paths := make([]string, 0, len(outputs))
-	for path := range outputs {
-		paths = append(paths, path)
-	}
-	slices.Sort(paths)
-	return paths
-}
-
-// rename keeps a failed write from leaving a half-written generated file
-func writeFile(path string, source []byte) error {
+func stageFile(path string, source []byte) (string, error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return "", err
 	}
 	temp, err := os.CreateTemp(dir, ".tango-*")
 	if err != nil {
-		return err
+		return "", err
 	}
-	defer os.Remove(temp.Name())
 	if _, err := temp.Write(source); err != nil {
 		temp.Close()
-		return err
+		os.Remove(temp.Name())
+		return "", err
 	}
 	if err := temp.Close(); err != nil {
-		return err
+		os.Remove(temp.Name())
+		return "", err
 	}
 	if err := os.Chmod(temp.Name(), 0o644); err != nil {
-		return err
+		os.Remove(temp.Name())
+		return "", err
 	}
-	return os.Rename(temp.Name(), path)
+	return temp.Name(), nil
 }
