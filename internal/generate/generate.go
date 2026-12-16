@@ -11,7 +11,9 @@ import (
 	"strings"
 
 	"github.com/ekkolyth/tango/internal/checker"
+	"github.com/ekkolyth/tango/internal/diag"
 	"github.com/ekkolyth/tango/internal/goemit"
+	"github.com/ekkolyth/tango/internal/model"
 	"github.com/ekkolyth/tango/internal/reader"
 	"github.com/ekkolyth/tango/internal/tsemit"
 )
@@ -20,6 +22,42 @@ type Options struct {
 	SpecPath string
 	GoDir    string // empty: no Go output
 	TSDir    string // empty: no TypeScript output
+}
+
+// Targets picks what Generate emits
+type Targets struct {
+	GoPackage  string // empty: no Go output
+	TypeScript bool
+}
+
+type Output struct {
+	Spec *model.Spec
+	// sorted; when any, nothing was emitted
+	Diagnostics diag.List
+	Go, TS      []byte
+}
+
+// Generate reads, checks and emits one spec in memory
+func Generate(file string, data []byte, targets Targets) (Output, error) {
+	spec, diagnostics := reader.Read(file, data)
+	diagnostics = append(diagnostics, checker.Check(file, spec)...)
+	output := Output{Spec: spec, Diagnostics: diagnostics.Sorted()}
+	if len(diagnostics) != 0 {
+		return output, nil
+	}
+
+	var err error
+	if targets.GoPackage != "" {
+		if output.Go, err = goemit.Emit(spec, targets.GoPackage); err != nil {
+			return output, err
+		}
+	}
+	if targets.TypeScript {
+		if output.TS, err = tsemit.Emit(spec); err != nil {
+			return output, err
+		}
+	}
+	return output, nil
 }
 
 // Run returns the process exit code: 0 on success, 1 when the spec is refused,
@@ -37,33 +75,30 @@ func Run(opts Options, stderr io.Writer) int {
 		return 2
 	}
 
-	spec, diagnostics := reader.Read(opts.SpecPath, data)
-	diagnostics = append(diagnostics, checker.Check(opts.SpecPath, spec)...)
-	if len(diagnostics) != 0 {
-		for _, diagnostic := range diagnostics.Sorted() {
+	targets := Targets{TypeScript: opts.TSDir != ""}
+	if opts.GoDir != "" {
+		targets.GoPackage = goPackage
+	}
+	// both are built before either is written so a failure leaves no partial output
+	output, err := Generate(opts.SpecPath, data, targets)
+	if err != nil {
+		fmt.Fprintf(stderr, "tango: %v\n", err)
+		return 1
+	}
+	if len(output.Diagnostics) != 0 {
+		for _, diagnostic := range output.Diagnostics {
 			fmt.Fprintln(stderr, diagnostic.String())
 		}
 		return 1
 	}
 
-	// both are built before either is written so a failure leaves no partial output
 	baseName := strings.TrimSuffix(filepath.Base(opts.SpecPath), filepath.Ext(opts.SpecPath))
 	outputs := map[string][]byte{}
 	if opts.GoDir != "" {
-		source, err := goemit.Emit(spec, goPackage)
-		if err != nil {
-			fmt.Fprintf(stderr, "tango: %v\n", err)
-			return 1
-		}
-		outputs[filepath.Join(opts.GoDir, baseName+".gen.go")] = source
+		outputs[filepath.Join(opts.GoDir, baseName+".gen.go")] = output.Go
 	}
 	if opts.TSDir != "" {
-		source, err := tsemit.Emit(spec)
-		if err != nil {
-			fmt.Fprintf(stderr, "tango: %v\n", err)
-			return 1
-		}
-		outputs[filepath.Join(opts.TSDir, baseName+".gen.ts")] = source
+		outputs[filepath.Join(opts.TSDir, baseName+".gen.ts")] = output.TS
 	}
 
 	return writeAll(outputs, stderr)
